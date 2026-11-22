@@ -2304,3 +2304,92 @@ body.reading .search-container {
         padding-inline: 0.4rem;
     }
 }
+
+/* A small companion for the homepage. */
+.hero-compact {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 12rem;
+    align-items: center;
+    max-width: 62rem;
+    margin-inline: auto;
+    gap: 2rem;
+}
+
+.hero-ghost {
+    display: grid;
+    justify-items: center;
+    gap: 1rem;
+    pointer-events: none;
+}
+
+.hero-ghost-orbit {
+    width: 10rem;
+    height: 10rem;
+    display: grid;
+    place-items: center;
+    border: 1px solid rgba(0, 212, 255, 0.2);
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(0, 212, 255, 0.1), transparent 70%);
+}
+
+.hero-ghost-body {
+    position: relative;
+    width: 4.5rem;
+    height: 5.4rem;
+    background: linear-gradient(145deg, #b5fbff, #00c7ed);
+    border-radius: 50% 50% 8% 8% / 43% 43% 5% 5%;
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 83% 88%, 66% 100%, 50% 88%, 33% 100%, 16% 88%, 0 100%);
+    filter: drop-shadow(0 0 10px rgba(0, 212, 255, 0.35));
+    animation: ghost-float 4s ease-in-out infinite;
+}
+
+.hero-ghost-eyes {
+    position: absolute;
+    top: 39%;
+    left: 25%;
+    width: 11%;
+    height: 12%;
+    border-radius: 50%;
+    background: var(--darker);
+    box-shadow: 1.7rem 0 var(--darker);
+}
+
+.hero-ghost-shadow {
+    width: 4rem;
+    height: 0.35rem;
+    background: rgba(0, 212, 255, 0.18);
+    border-radius: 50%;
+    filter: blur(3px);
+}
+
+@keyframes ghost-float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-0.45rem); }
+}
+
+@media (max-width: 768px) {
+    .hero-compact {
+        grid-template-columns: 1fr;
+        gap: 0.75rem;
+    }
+
+    .hero-ghost {
+        grid-row: 1;
+        gap: 0.4rem;
+    }
+
+    .hero-ghost-orbit {
+        width: 6rem;
+        height: 6rem;
+    }
+
+    .hero-ghost-body {
+        transform: scale(0.65);
+        transform-origin: center;
+        animation: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hero-ghost-body { animation: none; }
+}
