@@ -14,18 +14,9 @@ tags: [clickfix, social-engineering, dll-sideload, rat, delivery-chain, windows,
 ## TL;DR
 
 - An external "help desk" account on Teams had a user paste a PowerShell one-liner that installed a trojanized file-search tool
-- A vendor DLL in the package was patched after signing, so the signed `IndexManager.exe` loads attacker code that decodes its payload out of a WAV file
-- The backdoor sat quiet for seven hours, then dropped `rclone` and uploaded about 2.7 GB to S3-compatible storage
-- Defender flagged the upload in seconds; the SOC isolated the host 36 minutes after the first high-severity alert. One workstation, no lateral movement
-
-```
-CLASS   : Social engineering / backdoor / data exfiltration
-VECTOR  : External Teams "help desk" chat, pasted PowerShell one-liner, MSI
-IMPLANT : CNCMachineRMS-family backdoor, sideloaded through IndexManager.exe
-C2      : 91.92.33[.]24:443, gate resolved through public DNS-over-HTTPS
-IMPACT  : ~2.7 GB (334 files flagged) uploaded to IDrive e2 with rclone
-TTC     : 36 min from first high-severity alert to isolation
-```
+- Static analysis traced a patched vendor DLL to a payload hidden in a WAV file. I assessed the runtime load path from the files and host telemetry.
+- About seven hours after the paste, `rclone` transferred roughly 2.7 GB. DLP named 334 files and tagged 32 as exfiltrated.
+- Defender flagged the upload in seconds; the SOC isolated the host 36 minutes after the first high-severity alert. Scoping found no lateral movement beyond the workstation.
 
 ## Attack Chain
 
@@ -52,7 +43,7 @@ The MSI writes 23 executables and DLLs (about 54 MB) to `%LOCALAPPDATA%\Programs
 
 Six quiet hours later a shell ran `net use`, `net view` against a file server and `ipconfig /all`, and the host process wrote `rclone.exe` into the user's Music folder. Its first run raised a high-severity exfiltration alert in the same second; Defender stopped it three minutes on. The operator swapped in a renamed build, `iclone.exe` (Defender flagged its mismatched original filename), then a second one. The commands were stock rclone: `config create` for an IDrive e2 remote, then `copy` with `--include` filters for document, email, database and backup extensions.
 
-Two 15-minute windows carried 0.7 GB and 2.0 GB. Defender's DLP telemetry named 334 files, 32 tagged as exfiltrated; given the byte count I treat all 334 as sent. The upload used the user's home connection, not the VPN, so only the endpoint saw it. We reset the user's credentials and blocked every indicator below; scoping found no lateral movement and no other credential theft. Still open: the exact file list (the file server's audit log is the authority), whether the copy was downloaded elsewhere, and the gate configuration, which should be in `client_local_settings.bin` beside `IndexManager.exe` if it is still on disk.
+Two 15-minute windows carried 0.7 GB and 2.0 GB. Defender's DLP telemetry named 334 files, of which 32 were tagged as exfiltrated. I scoped all 334 as potentially exposed. The byte total alone can't establish which files were sent. The upload used the user's home connection, not the VPN, so only the endpoint saw it. We reset the user's credentials and blocked every indicator below; scoping found no lateral movement and no other credential theft. Still open: the exact file list (file server audit logs could help narrow it), whether the copy was downloaded elsewhere, and the gate configuration, which should be in `client_local_settings.bin` beside `IndexManager.exe` if it is still on disk.
 
 ## Inside the loader
 
@@ -80,9 +71,9 @@ Next day         Backdoor restarts at sign-in; the isolated host makes no C2 con
 
 ## How I know
 
-- **The sideload chain is real.** Signed `ConfigUILib.dll` imports unsigned `apiModel.dll`, and its recomputed Authenticode digest doesn't match its signature while the controls, `IndexManager.exe` and `SearchLib.dll`, do. High for the files; I have no image-load event for the runtime load, so that half stays assessed.
+- **The files show the sideload path.** Signed `ConfigUILib.dll` imports unsigned `apiModel.dll`, and its recomputed Authenticode digest doesn't match its signature while the controls, `IndexManager.exe` and `SearchLib.dll`, do. High for the files; I have no image-load event for the runtime load, so that half stays assessed.
 - **The payload is in the WAV.** Ghidra gave the offset, length and decoder; reproducing it in Python turned entropy 7.39 into x64 code (5.54) with a normal function prologue. High.
-- **The persistence timing fits the script.** A 62-second wait ending near T+2 plus the 150 s and 875 s timers predicts a Run key near T+4 and a task near T+16, which is what telemetry shows, and the loops explain why persistence survived the T+5 block. Medium: a timing match, not a log of the script firing.
+- **The persistence timing fits the script.** A 62-second wait ending near T+2 plus the 150 s and 875 s timers predicts a Run key near T+4 and a task near T+16, which is what telemetry shows, and the loops could explain why persistence survived the T+5 block. Medium: a timing match, not a log of the script firing.
 - **The family is CNCMachineRMS.** `CNCMachineRMS\tasks` decrypts out of the implant, and the script syntax, DoH trio and container layout match LevelBlue SpiderLabs and Huntress reporting. High for family, nothing for an actor. The C2 address comes from telemetry; I never recovered the gate from the binaries, and the `CRATER_HOMEDIR\hryak_packages_x64` build path leaked in a log inside the MSI has no public hits.
 
 ## Detection

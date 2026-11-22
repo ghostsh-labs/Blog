@@ -15,7 +15,7 @@
       "v": "2026-10-02"
     },
     {
-      "k": "To KRBTGT",
+      "k": "To DCSync",
       "v": "About 30 min"
     },
     {
@@ -144,11 +144,11 @@
       "phase": "ca",
       "type": "impact",
       "icon": "key",
-      "label": "DCSync, KRBTGT exposed",
+      "label": "DCSync observed",
       "sub": "Workstation requests replication from the DC",
       "technique": "T1003.006",
-      "desc": "About eleven minutes later the workstation ran DCSync against that DC: DRSGetNCChanges from a machine that doesn't replicate directory data. KRBTGT was treated as exposed, and a forged ticket stays valid until it's reset twice.",
-      "notes": "High. I'm treating KRBTGT as compromised because the replication request covers it."
+      "desc": "A workstation made a directory replication request to the domain controller 30 minutes after Quick Assist began.",
+      "notes": "I treated KRBTGT as exposed based on the scope of the request."
     },
     {
       "id": "rdp",

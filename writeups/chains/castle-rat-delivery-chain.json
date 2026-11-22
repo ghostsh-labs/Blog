@@ -1,5 +1,5 @@
 {
-  "title": "CastleRat Delivery Chain",
+  "title": "CastleRat Reads Its C2 from a Steam Profile",
   "subtitle": "A fake CAPTCHA paste pulls a scheduled task over SMB and ends in a CastleRat implant that finds its C2 in a Steam profile name.",
   "meta": [
     {
@@ -112,11 +112,11 @@
       "phase": "pe",
       "type": "confirmed",
       "icon": "arrow-up-right-dots",
-      "label": "UAC bypass",
+      "label": "Elevated process",
       "sub": "pythonw.exe starts ComputerDefaults.exe at High",
       "technique": "T1548.002",
       "desc": "pythonw.exe spawned ComputerDefaults.exe at High integrity, which fits the ms-settings handler hijack.",
-      "notes": "High on the process chain. I treated the registry rewrite as part of the technique rather than something I observed on its own."
+      "notes": "High confidence in the process chain. The registry change was inferred."
     },
     {
       "id": "steam",

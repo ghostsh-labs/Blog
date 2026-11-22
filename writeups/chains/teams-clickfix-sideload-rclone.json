@@ -118,7 +118,7 @@
       "phase": "per",
       "type": "confirmed",
       "icon": "anchor",
-      "label": "Script sets persistence",
+      "label": "Persistence observed",
       "sub": "Run key and task on timers, then loads the implant",
       "technique": "T1547.001",
       "desc": "The decoded blob opens Compress.db, a custom container of 1,128 entries whose main entry is a script. It re-creates the Run key every 150 seconds and the task every 875 seconds, then loads the real implant, a 1.58 MB blob. Both entries point at the host process, so every restart re-runs the sideload.",
@@ -127,7 +127,7 @@
         "Scheduled task \"FL Smart Index Manager\"",
         "181b024e65858d9d7fb1ef110eb554791fd60436906248cd51e62d8598c66d34"
       ],
-      "notes": "Medium: the Run key at T+4 and the task at T+16 match the script's timers, but that is a timing match, not a log of the script firing."
+      "notes": "The Run key and task appeared in telemetry. Their timing fits the recovered script, but I have no event showing it run."
     },
     {
       "id": "block",
@@ -162,7 +162,7 @@
       "label": "rclone to IDrive e2",
       "sub": "About 2.7 GB in two 15-minute windows",
       "technique": "T1567.002",
-      "desc": "Six quiet hours later a shell ran net use, net view against a file server and ipconfig /all, and the host process wrote rclone.exe into the user's Music folder. The commands were stock rclone: config create for an IDrive e2 remote, then copy with --include filters. Defender's DLP telemetry named 334 files, 32 tagged as exfiltrated; given the byte count I treat all 334 as sent.",
+      "desc": "Host telemetry showed roughly 2.7 GB transferred. Defender DLP named 334 files and tagged 32 as exfiltrated. I scoped all 334 as potentially exposed.",
       "iocs": [
         "s3.us-central-1.idrivee2[.]com",
         "76.8.23[.]66",

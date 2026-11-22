@@ -1,5 +1,5 @@
 {
-  "title": "A Signed Note App with a Backdoor in app.asar, Reused Across Campaigns",
+  "title": "The Signed flomo App and Its Backdoored app.asar",
   "subtitle": "A ClickFix paste delivers the real, vendor-signed flomo app. The backdoor is in app.asar, which the signature doesn't cover.",
   "meta": [
     {
@@ -100,14 +100,14 @@
       "phase": "c2",
       "type": "impact",
       "icon": "bolt",
-      "label": "Run JS or drop an EXE",
-      "sub": "A task is eval'd, or written to %TEMP% and run",
+      "label": "Remote execution code",
+      "sub": "Capability recovered from the bundle",
       "technique": "T1105",
       "desc": "The injected function takes a task from the reply and either evals its e field or writes its files map, base64-decoded, into %TEMP%\\<millisecond timestamp>\\ and runs the .exe among them.",
       "iocs": [
         "%TEMP%\\<13-digit ms timestamp>\\<name>.exe"
       ],
-      "notes": "Read from the code. Open: I have no host telemetry, so I can't say what the operator tasked."
+      "notes": "I had no host telemetry showing what commands the operator tasked."
     }
   ],
   "edges": [

@@ -1,7 +1,7 @@
 ---
 id: ditto-delivery-chain
 title: "Ditto DLL Side-Loading and Domain Compromise"
-summary: "A vishing call and Quick Assist session led to a side-loaded RAT and a full domain compromise 30 minutes after first access."
+summary: "A vishing call led to Quick Assist, a side-loaded RAT, and DCSync observed 30 minutes after the session began."
 category: DFIR
 date: 2026-10-02
 tags: [vishing, quick-assist, ditto, dll-sideload, rat, domain-compromise, delivery-chain, credential-access, social-engineering, windows, malware]
@@ -16,17 +16,8 @@ tags: [vishing, quick-assist, ditto, dll-sideload, rat, domain-compromise, deliv
 - Vishing call, then an accepted Quick Assist session gave the operator the keyboard
 - First payload was blocked by Defender; the second, a RAT side-loaded through a fake `vcruntime140.dll` in a copy of Ditto, landed three minutes later
 - C2 over UDP/53, encrypted, to `45.55.94[.]174`
-- PetitPotam relay, then DCSync, then KRBTGT, 30 minutes after first access
+- DCSync was observed 30 minutes after Quick Assist began. I treated KRBTGT as exposed. The NTLM relay was inferred.
 - Three footholds by the 48-minute mark; no ransomware, so access looks like the goal
-
-```
-CLASS   : Domain intrusion / KRBTGT compromise
-VECTOR  : Vishing + Microsoft Quick Assist
-IMPLANT : Botan RAT (userenv.dll, then fake vcruntime140.dll under Ditto)
-C2      : 45.55.94[.]174 (DNS-as-transport, UDP/53)
-IMPACT  : KRBTGT compromise, lateral movement, persistent access
-TTC     : ~30 min to KRBTGT, 48 min to multi-host persistence
-```
 
 ## Attack Chain
 
@@ -37,7 +28,7 @@ Vishing call → Quick Assist session → recon
   → pd_53updates.msi → pdf24.exe + userenv.dll (blocked)
   → dt_53updates.msi → Ditto.exe + fake vcruntime140.dll
   → Botan RAT beacon (UDP/53)
-  → PetitPotam → NTLM relay → DCSync → KRBTGT
+  → PetitPotam → suspected NTLM relay → observed DCSync
   → RDP with an over-privileged service account → GetScreen + DWAgent
 ```
 
@@ -51,9 +42,9 @@ The implant beacons to `45.55.94[.]174` on UDP/53. It isn't a real resolver and 
 
 ## Straight to the domain
 
-This is the part that matters. About nine minutes after the second MSI, PetitPotam coercion hit a domain controller over `\PIPE\efsrpc`, and the DC then made an outbound connection to `167.172.212[.]171`, a DigitalOcean-hosted VPS. That's consistent with a coerced authentication being relayed. About eleven minutes later the workstation ran DCSync against that DC. What the relay targeted (AD CS enrollment, LDAP, something else) isn't confirmed, and neither is how it turned into replication rights. KRBTGT was treated as exposed, and a forged ticket stays valid until it's reset twice.
+About nine minutes after the second MSI, PetitPotam coercion hit a domain controller over `\PIPE\efsrpc`, and the DC then made an outbound connection to `167.172.212[.]171`, a DigitalOcean-hosted VPS. That's consistent with a coerced authentication being relayed. About eleven minutes later the workstation ran DCSync against that DC. What the relay targeted (AD CS enrollment, LDAP, something else) isn't confirmed, and neither is how it turned into replication rights. The scope of the replication request led me to treat KRBTGT as exposed.
 
-An over-privileged service account made the rest trivial. The operator used it to RDP to two more servers and dropped GetScreen.me and DWAgent on each. By the end there were three footholds, and the blocked first payload cost them maybe ninety seconds.
+The operator used an over-privileged service account to RDP to two more servers and dropped GetScreen.me and DWAgent on each. By the end there were three footholds, and the blocked first payload cost them maybe ninety seconds.
 
 ## Timeline
 

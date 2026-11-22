@@ -1,5 +1,5 @@
 {
-  "title": "ClickFix finger Lure to CastleLoader and a Hollowed node.exe Agent",
+  "title": "ClickFix, CastleLoader, and the Second node.exe",
   "subtitle": "A finger.exe paste runs a five-stage loader. The C2 picks which runs get tasks. The ones that do get NetSupport and a Rust agent running inside a second node.exe.",
   "meta": [
     {
@@ -108,14 +108,14 @@
       "type": "confirmed",
       "icon": "tower-broadcast",
       "label": "Server-side tasking",
-      "sub": "ChaCha20 get_tasks. 2 of 5 runs got tasks",
+      "sub": "Two of five runs received tasks",
       "technique": "T1573.001",
-      "desc": "The core fetches settings with a 31-character token as the User-Agent, then talks ChaCha20 over base64. The key and nonce are constants in the code, so every captured check-in decodes. Two runs were handed three tasks. Three got nothing; the empty reply I decoded reads tasks: {}.",
+      "desc": "Two runs received tasks. One reply decoded to an empty task list, another was the same size, and a simulated network returned a 404.",
       "iocs": [
         "elrianda[.]com",
         "185[.]168[.]208[.]41 (unverified)"
       ],
-      "notes": "High confidence the server decided. Why it picked those two runs is unknown."
+      "notes": "I could verify the decoded empty reply. The contents of the other same-size reply and the reason for selective tasking are unknown."
     },
     {
       "id": "netsupport",

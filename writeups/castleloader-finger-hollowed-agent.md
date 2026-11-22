@@ -1,30 +1,22 @@
 ---
 id: castleloader-finger-hollowed-agent
-title: "ClickFix finger Lure to CastleLoader and a Hollowed node.exe Agent"
+title: "ClickFix, CastleLoader, and the Second node.exe"
 summary: "A finger.exe ClickFix paste leads to CastleLoader, a Node.js launcher that hollows a second node.exe, and a Rust remote-access and stealer agent. Only two of five sandbox runs were given any tasks."
 category: DFIR
 date: 2026-10-12
 tags: [clickfix, delivery-chain, process-injection, rat, malware, windows, castleloader, netsupport]
 ---
 
-# ClickFix finger Lure to CastleLoader and a Hollowed node.exe Agent
+# ClickFix, CastleLoader, and the Second node.exe
 
 *Lab analysis of vendor sandbox runs: no client data. IOCs shared for defensive use.*
 
 ## TL;DR
 
+- The first `node.exe` launched a second one. The second process is where I found the Rust agent's activity.
 - A ClickFix paste runs `finger.exe`, and the lines it returns are executed: IronPython, then a Python stager, then shellcode, then the CastleLoader core
-- The C2 decides what a sandbox sees: of five runs, two were handed tasks and three were handed nothing
-- The tasks delivered NetSupport Manager and a Node.js package; its launcher starts a second `node.exe` and runs the agent there, so the agent never lives in the process that read `index.js`
+- Two of five sandbox runs received tasks. I decoded one empty response.
 - The agent is a 19.5 MB Rust remote-access and stealer tool. I couldn't find how it learned its server name
-
-```
-CLASS   : Loader / RAT / infostealer
-VECTOR  : ClickFix (Win+R paste of a finger.exe one-liner)
-IMPLANT : CastleLoader core; Rust agent onedriveupdater.exe inside a hollowed node.exe
-C2      : elrianda[.]com (loader), homelygrill[.]com (agent, WebSocket)
-IMPACT  : Keystroke capture, hidden-desktop remote control, browser, wallet and Telegram theft, NetSupport remote access
-```
 
 ## Attack Chain
 
@@ -50,7 +42,7 @@ The shellcode is a 6 KB downloader with hashed API lookups and stack-built strin
 
 The core fetches its settings with a 31-character token as the `User-Agent`, then talks ChaCha20 over base64. The key and nonce are 44 constant bytes in the code, so every captured check-in decodes (I'm not printing them). It crashes itself on a CIS-language system unless a marker file exists, and, when the tasking enables the check, on VMware.
 
-I have five sandbox runs. Two were given tasks. Three were not: a 404 from a fake internet and two 164-byte replies, one of which I decoded and reads `tasks: {}`. ANY.RUN #2, #3 and #4 ran the same way (live, no proxy), and only #4 got tasks. The server decided, and I don't know why.
+I compared five sandbox runs. Two received tasks. One reply decoded to `tasks: {}`, another was the same size, and a simulated network returned a 404. Of the three live, unproxied ANY.RUN runs, only #4 received tasks. I couldn't determine why.
 
 ### Inside the second stage
 
@@ -62,16 +54,16 @@ Blob 2 is `onedriveupdater.exe`, a Rust agent built about 15 hours before the ru
 
 It persists with a logon task, `\WebViewNode`, and `\RuntimeUtil` every two hours, a reinstaller that re-downloads from `liokida[.]com`. It also contains a Steam dead-drop resolver: it can read a hex string from a Steam profile and decode a server name from it. It never fired. The agent's first DNS query was `homelygrill[.]com` itself: no Steam name and no `/health` probe before it. That name is not in the file in plain text, UTF-16, reversed, base64, hex, XOR or in pieces, so how the agent learned it is still open.
 
-I worked this with an AI assistant and kept a list of its wrong calls. Cheap tests caught them, not its confidence.
+I used an AI assistant during analysis and kept a list of its wrong calls. Reproducing the results caught those errors.
 
 ## Timeline
 
-T+0 is the first DNS lookup of the C2 in ANY.RUN #4.
+Times are relative to the loader's first C2 DNS lookup in ANY.RUN #4. The Rust agent's first observed lookup is marked separately.
 
 ```
 T+46 s   cmd /c cd %ProgramData%\NodeView && node.exe index.js; the launcher node.exe starts
 T+51 s   second node.exe starts; it starts the --watch and --plnag copies within a second
-T+53 s   first DNS lookup of homelygrill[.]com
+T+53 s   agent's first observed DNS lookup of homelygrill[.]com
 T+2 min  WebSocket upgrade; the server pushes the keyboard-monitor rules
 T+6 min  NetSupport client32.exe starts from a scheduled task
 T+16 min crypto-wallet access flagged by the sandbox
@@ -82,7 +74,7 @@ T+16 min crypto-wallet access flagged by the sandbox
 - **Blob 1 hollows a second `node.exe`.** The 49 API names from the export-name wordlist, the call order in the code (suspended `CreateProcessW`, then memory writes, thread context, resume), and ANY.RUN #4's process list with module counts. High.
 - **The blobs are what the launcher says.** I resolved the 32-number AES key in `index.js` with a parser that only accepts numbers and arithmetic, never running it. Both GCM tags verified, and a wrong key fails outright. High.
 - **The sandbox log is this agent.** The run's log lines (`kbd watcher installed`, `task uploaded`), the version `0.2.109` and the reinstaller mutex are strings in the decrypted PE. High.
-- **The server decided the tasking.** The raw capture decoded with the constant ChaCha key: the empty reply I decoded is `tasks: {}`, and the other differs only in being the same size. High that it was the server; why is unknown.
+- **The server returned an empty task list in one run.** I decoded `tasks: {}` from the capture. The other reply was the same size, so its contents remain unverified.
 - **The family name.** Three services tag it CastleLoader and eleven details match published analysis. Medium: I haven't seen a public write-up of the agent half.
 
 ## Detection
