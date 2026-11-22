@@ -10,7 +10,7 @@
     --card: #0d1117;
     --card-border: rgba(0, 212, 255, 0.15);
     --light: #b8c5d6;
-    --muted: #6b7a8f;
+    --muted: #9aaabe;
     --danger: #ff3366;
     --success: #00ffaa;
     --warning: #ffaa00;
@@ -2217,4 +2217,90 @@ body.reading .search-container {
 .writeup-feature-label,
 .writeup-body thead th {
     font-family: var(--font-mono);
+}
+
+/* A compact workspace for the command reference. */
+.toolkit-search {
+    padding: 1.25rem 1.5rem;
+    margin-bottom: 1.25rem;
+}
+
+.toolkit-search .subtitle {
+    margin-bottom: 0.9rem;
+}
+
+.toolkit-search .search-form {
+    margin-bottom: 0.65rem;
+}
+
+.toolkit-search ~ .tab-bar,
+.toolkit-search ~ .section-nav {
+    margin-bottom: 1.25rem;
+}
+
+.section-pill,
+.tab-btn {
+    font-size: 0.875rem;
+}
+
+.tool-description,
+.terminal-box,
+.quick-link-card p {
+    font-size: 0.875rem;
+}
+
+.tool-description {
+    padding-block: 0.65rem;
+}
+
+.tool-header {
+    padding-block: 0.7rem;
+}
+
+.quick-links {
+    margin-bottom: 2rem;
+}
+
+.quick-link-card {
+    padding: 1.15rem 1.25rem;
+}
+
+#blog-summaries {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 1.5rem;
+    align-items: start;
+}
+
+#blog-summaries .writeup-feature {
+    margin-bottom: 0;
+}
+
+.chain-edge {
+    stroke-width: 2;
+    opacity: 0.9;
+}
+
+.chain-edge.hot {
+    stroke-width: 2.75;
+}
+
+.chain-edge.dim {
+    opacity: 0.16;
+}
+
+@media (max-width: 768px) {
+    #blog-summaries {
+        grid-template-columns: 1fr;
+    }
+
+    .toolkit-search {
+        padding: 1rem;
+    }
+
+    .tab-btn {
+        font-size: 0.75rem;
+        letter-spacing: 0.05em;
+        padding-inline: 0.4rem;
+    }
 }
