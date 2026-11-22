@@ -106,7 +106,7 @@ def check_chain(post_id: str, chain: dict) -> None:
 
 
 def render_chain(post_id: str, chain: dict) -> str:
-    """Tactic columns left to right, one blob per step, arrows drawn by js/writeups.js from data-edges."""
+    """Render phase groups and evidence, with connections drawn by js/writeups.js."""
     check_chain(post_id, chain)
     e = html.escape
     nodes = chain["nodes"]
@@ -122,33 +122,33 @@ def render_chain(post_id: str, chain: dict) -> str:
     out = [f'<div class="chain" data-edges="{e(json.dumps(edges))}">',
            '<div class="chain-legend">'
            + "".join(f'<span class="chain-key t-{k}">{TYPE_LABEL[k]}</span>' for k in kinds)
-           + '<span class="chain-hint">Click a step to trace its path and see the evidence</span></div>',
+           + '<span class="chain-hint">Select a step to trace its path and view evidence.</span></div>',
            f'<div class="chain-board"><svg class="chain-edges" aria-hidden="true"><defs>{markers}</defs><g></g></svg>']
     details = []
     for ph in chain["phases"]:
-        steps = [(i, n) for i, n in enumerate(nodes) if n["phase"] == ph["id"]]
+        steps = [n for n in nodes if n["phase"] == ph["id"]]
         if not steps:
             continue
         out.append(f'<div class="chain-col"><div class="chain-phase"><span>{e(ph["name"])}</span>'
                    f'<small>{e(ph.get("ta", ""))}</small></div><div class="chain-col-body">')
-        for i, n in steps:
+        for n in steps:
             tech = n.get("technique", "")
             badge = "" if n["type"] == "confirmed" else f'<span class="chain-badge">{TYPE_LABEL[n["type"]]}</span>'
             foot = (f'<span class="chain-tech">{e(tech)}</span>' if tech else "") + badge
             out.append(
-                f'<button type="button" class="chain-node t-{n["type"]}" data-id="{e(n["id"])}">'
-                f'<span class="chain-node-top"><span class="chain-icon"><i class="fa-solid fa-{e(n.get("icon") or "circle")}"></i></span>'
-                f'<span class="chain-num">{i + 1:02d}</span></span>'
+                f'<button type="button" class="chain-node t-{n["type"]}" data-id="{e(n["id"])}" aria-expanded="false" aria-controls="chain-evidence">'
+                f'<span class="chain-icon" aria-hidden="true"><i class="fa-solid fa-{e(n.get("icon") or "circle")}"></i></span>'
+                '<span class="chain-node-copy">'
                 f'<span class="chain-title">{e(n["label"])}</span>'
                 f'<span class="chain-sub">{e(n.get("sub", ""))}</span>'
-                + (f'<span class="chain-foot">{foot}</span>' if foot else "") + "</button>")
+                + (f'<span class="chain-foot">{foot}</span>' if foot else "") + "</span></button>")
 
             meta = e(phases[n["phase"]]["name"])
             if tech:
                 url = "https://attack.mitre.org/techniques/" + tech.replace(".", "/") + "/"
                 meta += f' &middot; <a href="{url}" target="_blank" rel="noopener">{e(tech)}</a>'
             body = [f'<div class="chain-panel-head"><span class="chain-badge">{TYPE_LABEL[n["type"]]}</span>'
-                    f'<span class="chain-panel-title">{i + 1:02d} // {e(n["label"])}</span>'
+                    f'<span class="chain-panel-title">{e(n["label"])}</span>'
                     f'<span class="chain-panel-meta">{meta}</span></div>']
             if n.get("desc"):
                 body.append(f'<p>{e(n["desc"])}</p>')
@@ -161,7 +161,7 @@ def render_chain(post_id: str, chain: dict) -> str:
         out.append("</div></div>")
     out.append("</div>")
     out += details
-    out.append('<div class="chain-panel" hidden></div>')
+    out.append('<div class="chain-panel" id="chain-evidence" role="region" aria-labelledby="chain-evidence-title" tabindex="-1" hidden></div>')
     out.append("</div>")
     return "\n".join(out) + "\n"
 

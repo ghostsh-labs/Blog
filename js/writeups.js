@@ -122,47 +122,62 @@
         const nodeOf = (id) => nodes.find((n) => n.dataset.id === id);
         let active = null;
 
-        function pathFor(a, b, base) {
+        const stacked = window.matchMedia('(max-width: 899px)');
+
+        function pathFor(a, b, base, lane) {
             const ra = a.getBoundingClientRect();
             const rb = b.getBoundingClientRect();
+            const ia = a.querySelector('.chain-icon').getBoundingClientRect();
+            const ib = b.querySelector('.chain-icon').getBoundingClientRect();
+            const startY = ia.top + ia.height / 2 - base.top;
+            const endY = ib.top + ib.height / 2 - base.top;
+
+            if (stacked.matches) {
+                const startX = ia.left - base.left;
+                const endX = ib.left - base.left - 3;
+                const rail = startX - 18 - lane * 6;
+                const bend = 6 * Math.sign(endY - startY);
+                return `M${startX} ${startY} H${rail + 6}
+                    Q${rail} ${startY} ${rail} ${startY + bend}
+                    V${endY - bend} Q${rail} ${endY} ${rail + 6} ${endY} H${endX}`;
+            }
+
             const row = a.closest('.chain-col-body');
             if (row === b.closest('.chain-col-body')) {
-                const sibs = [...row.children];
-                if (Math.abs(sibs.indexOf(a) - sibs.indexOf(b)) === 1) {
-                    // neighbours in a row: straight across
-                    const right = ra.left < rb.left;
-                    const x1 = (right ? ra.right : ra.left) - base.left;
-                    const x2 = (right ? rb.left - 2 : rb.right + 2) - base.left;
-                    const y = Math.min(ra.top + ra.height / 2, rb.top + rb.height / 2) - base.top;
-                    return `M${x1} ${y} L${x2} ${y}`;
+                const siblings = [...row.children];
+                const right = ra.left < rb.left;
+                if (Math.abs(siblings.indexOf(a) - siblings.indexOf(b)) === 1) {
+                    const x1 = (right ? ra.right : ia.left) - base.left;
+                    const x2 = (right ? ib.left - 3 : rb.right + 3) - base.left;
+                    return `M${x1} ${startY} L${x2} ${endY}`;
                 }
-                // something sits in between: arc over the top of the row
-                const x1 = ra.left + ra.width / 2 - base.left;
-                const x2 = rb.left + rb.width / 2 - base.left;
-                const y1 = ra.top - base.top;
-                const y2 = rb.top - base.top - 2;
-                return `M${x1} ${y1} C${x1} ${y1 - 24},${x2} ${y2 - 24},${x2} ${y2}`;
+
+                const x1 = ia.left + ia.width / 2 - base.left;
+                const x2 = ib.left + ib.width / 2 - base.left;
+                const y = ia.top - base.top;
+                return `M${x1} ${y} C${x1} ${y - 23},${x2} ${y - 23},${x2} ${y - 3}`;
             }
-            // different rows: out of the bottom, into the top
+
             const down = ra.top < rb.top;
-            const x1 = ra.left + ra.width / 2 - base.left;
-            const y1 = (down ? ra.bottom : ra.top) - base.top;
-            const x2 = rb.left + rb.width / 2 - base.left;
-            const y2 = (down ? rb.top - 2 : rb.bottom + 2) - base.top;
-            const dy = Math.max(12, Math.abs(y2 - y1) / 2) * (down ? 1 : -1);
-            return `M${x1} ${y1} C${x1} ${y1 + dy},${x2} ${y2 - dy},${x2} ${y2}`;
+            const x1 = ia.left + ia.width / 2 - base.left;
+            const y1 = (down ? ra.bottom : ia.top) - base.top;
+            const x2 = ib.left + ib.width / 2 - base.left;
+            const y2 = (down ? ib.top - 3 : rb.bottom + 3) - base.top;
+            const mid = (y1 + y2) / 2;
+            return `M${x1} ${y1} C${x1} ${mid},${x2} ${mid},${x2} ${y2}`;
         }
 
         function draw() {
             layer.innerHTML = '';
-            if (getComputedStyle(svg).display === 'none') return;
             const base = board.getBoundingClientRect();
             edges.forEach(([from, to, kind]) => {
                 const a = nodeOf(from);
                 const b = nodeOf(to);
                 if (!a || !b) return;
                 const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-                p.setAttribute('d', pathFor(a, b, base));
+                const skipped = Math.abs(nodes.indexOf(a) - nodes.indexOf(b)) - 1;
+                const lane = Math.min(3, Math.max(0, skipped));
+                p.setAttribute('d', pathFor(a, b, base, lane));
                 p.setAttribute('class', 'chain-edge' + (kind === 'suspected' ? ' suspected' : ''));
                 p.setAttribute('marker-end', `url(#chain-ah-${kind})`);
                 p.style.setProperty('--c', CHAIN_COLORS[kind] || CHAIN_COLORS.confirmed);
@@ -192,7 +207,9 @@
             const keep = pathOf(id);
             nodes.forEach((n) => {
                 n.classList.toggle('dim', !keep.has(n.dataset.id));
-                n.classList.toggle('active', n.dataset.id === id);
+                const selected = n.dataset.id === id;
+                n.classList.toggle('active', selected);
+                n.setAttribute('aria-expanded', String(selected));
             });
             layer.querySelectorAll('.chain-edge').forEach((e) => {
                 const on = keep.has(e.dataset.from) && keep.has(e.dataset.to);
@@ -202,11 +219,16 @@
         }
 
         function clear() {
+            if (!active) return;
+            const trigger = nodeOf(active);
             active = null;
-            nodes.forEach((n) => n.classList.remove('dim', 'active'));
+            nodes.forEach((n) => {
+                n.classList.remove('dim', 'active');
+                n.setAttribute('aria-expanded', 'false');
+            });
             layer.querySelectorAll('.chain-edge').forEach((e) => e.classList.remove('dim', 'hot'));
             panel.hidden = true;
-            chain.appendChild(panel);
+            trigger.focus();
         }
 
         function select(id) {
@@ -215,12 +237,11 @@
             trace(id);
             const data = chain.querySelector(`.chain-data[data-for="${id}"]`);
             panel.className = 'chain-panel t-' + data.dataset.type;
-            panel.innerHTML = '<button type="button" class="chain-close" aria-label="Close"><i class="fas fa-xmark"></i></button>' + data.innerHTML;
+            panel.innerHTML = '<button type="button" class="chain-close" aria-label="Close evidence"><i class="fas fa-xmark" aria-hidden="true"></i></button>' + data.innerHTML;
+            panel.querySelector('.chain-panel-title').id = 'chain-evidence-title';
             panel.hidden = false;
             panel.querySelector('.chain-close').addEventListener('click', clear);
-            // stacked layout: the evidence opens right under the step that was clicked
-            if (getComputedStyle(svg).display === 'none') nodeOf(id).after(panel);
-            else chain.appendChild(panel);
+            panel.focus();
         }
 
         nodes.forEach((n) => n.addEventListener('click', () => select(n.dataset.id)));
