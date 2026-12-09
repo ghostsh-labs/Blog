@@ -3,16 +3,16 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>GHOST - DFIR &amp; Threat Research</title>
+    <title>ghostinthe.sh - DFIR &amp; Threat Research</title>
     <meta name="description" content="Incident response writeups, malware analysis, and DFIR command and Windows artifact references.">
     <meta property="og:type" content="website">
-    <meta property="og:site_name" content="GHOST">
-    <meta property="og:title" content="GHOST - DFIR &amp; Threat Research">
+    <meta property="og:site_name" content="ghostinthe.sh">
+    <meta property="og:title" content="ghostinthe.sh - DFIR &amp; Threat Research">
     <meta property="og:description" content="Incident response writeups, malware analysis, and DFIR command and Windows artifact references.">
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2712%27 fill=%27%23050508%27/%3E%3Cpath d=%27M32 10c-10 0-16 8-16 18v26l5-4 5 4 6-4 6 4 5-4 5 4V28c0-10-6-18-16-18z%27 fill=%27%2300d4ff%27/%3E%3Ccircle cx=%2725%27 cy=%2729%27 r=%273.5%27 fill=%27%23050508%27/%3E%3Ccircle cx=%2739%27 cy=%2729%27 r=%273.5%27 fill=%27%23050508%27/%3E%3C/svg%3E">
     <meta name="theme-color" content="#050508">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/ghost.css?v=83d4d733">
+    <link rel="stylesheet" href="css/ghost.css?v=9cca7cfa">
 </head>
 <body>
     <div class="cyber-grid"></div>
@@ -21,7 +21,7 @@
 
     <div class="intro-container">
         <div class="intro-content">
-            <div class="intro-ghost">GHOST</div>
+            <div class="intro-ghost">ghostinthe<span class="brand-ext">.sh</span></div>
             <div class="intro-line"></div>
             <div class="intro-sub">DFIR &amp; threat research</div>
         </div>
@@ -38,9 +38,9 @@
     </script>
 
     <nav class="navbar" role="navigation">
-        <a href="index.html" class="logo" aria-label="GHOST">
+        <a href="index.html" class="logo" aria-label="ghostinthe.sh">
             <i class="fas fa-ghost"></i>
-            <span>GHOST</span>
+            <span>ghostinthe<span class="brand-ext">.sh</span></span>
         </a>
         <button class="menu-toggle" aria-label="Toggle menu">
             <i class="fas fa-bars"></i>
@@ -58,7 +58,7 @@
     <main class="container">
         <section class="hero-section hero-compact">
             <div class="hero-copy">
-            <h1 class="hero-title">GHOST</h1>
+            <h1 class="hero-title">ghostinthe<span class="brand-ext">.sh</span></h1>
             <p class="hero-subtitle">DFIR investigations, malware analysis &amp; threat research</p>
             <p class="hero-intro">Sanitized incident response writeups and malware teardowns, alongside the command and Windows artifact references I keep open on cases.</p>
             <div class="hero-actions">
@@ -69,9 +69,51 @@
             </div>
             <div class="hero-ghost" aria-hidden="true">
                 <div class="hero-ghost-orbit">
-                    <div class="hero-ghost-body">
-                        <span class="hero-ghost-eyes"></span>
-                    </div>
+                    <svg class="hero-ghost-reticle" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <circle cx="100" cy="100" r="94" stroke="rgba(0, 212, 255, 0.16)" stroke-width="1" stroke-dasharray="3 6"/>
+                        <circle cx="100" cy="100" r="78" stroke="rgba(0, 212, 255, 0.12)" stroke-width="1"/>
+                        <path d="M100 2 V12 M100 188 V198 M2 100 H12 M188 100 H198" stroke="rgba(0, 212, 255, 0.45)" stroke-width="1.2"/>
+                        <path class="hero-ghost-arc" d="M100 6 A94 94 0 0 1 194 100" stroke="url(#reticleArc)" stroke-width="1.8" stroke-linecap="round"/>
+                        <defs>
+                            <linearGradient id="reticleArc" x1="100" y1="6" x2="194" y2="100" gradientUnits="userSpaceOnUse">
+                                <stop offset="0%" stop-color="#00d4ff" stop-opacity="0"/>
+                                <stop offset="100%" stop-color="#7df9ff" stop-opacity="0.85"/>
+                            </linearGradient>
+                        </defs>
+                    </svg>
+                    <svg class="hero-ghost-svg" viewBox="0 0 120 140" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <defs>
+                            <linearGradient id="ghostFill" x1="60" y1="10" x2="60" y2="130" gradientUnits="userSpaceOnUse">
+                                <stop offset="0%" stop-color="#7df9ff" stop-opacity="0.32"/>
+                                <stop offset="55%" stop-color="#00b8e6" stop-opacity="0.16"/>
+                                <stop offset="100%" stop-color="#0044ff" stop-opacity="0.04"/>
+                            </linearGradient>
+                            <linearGradient id="ghostStroke" x1="60" y1="10" x2="60" y2="130" gradientUnits="userSpaceOnUse">
+                                <stop offset="0%" stop-color="#aefbff"/>
+                                <stop offset="60%" stop-color="#00d4ff"/>
+                                <stop offset="100%" stop-color="#0066ff" stop-opacity="0.35"/>
+                            </linearGradient>
+                            <filter id="eyeGlow" x="-40%" y="-40%" width="180%" height="180%">
+                                <feGaussianBlur stdDeviation="2.5" result="blur"/>
+                                <feMerge>
+                                    <feMergeNode in="blur"/>
+                                    <feMergeNode in="SourceGraphic"/>
+                                </feMerge>
+                            </filter>
+                        </defs>
+                        <!-- Outer holographic shroud -->
+                        <path d="M60 12 C32 12 18 32 18 62 V120 L31 110 L44 122 L60 110 L76 122 L89 110 L102 120 V62 C102 32 88 12 60 12 Z"
+                              fill="url(#ghostFill)" stroke="url(#ghostStroke)" stroke-width="2" stroke-linejoin="round"/>
+                        <!-- Subtle inner wireframe contour -->
+                        <path d="M60 20 C37 20 26 36 26 62 V106 L34 100 L44 109 L60 98 L76 109 L86 100 L94 106 V62 C94 36 83 20 60 20 Z"
+                              stroke="rgba(125, 249, 255, 0.22)" stroke-width="1" stroke-dasharray="2 3"/>
+                        <!-- Subtle telemetry lines -->
+                        <line x1="36" y1="78" x2="84" y2="78" stroke="rgba(0, 212, 255, 0.16)" stroke-width="1"/>
+                        <line x1="44" y1="86" x2="76" y2="86" stroke="rgba(0, 212, 255, 0.12)" stroke-width="1"/>
+                        <!-- Glowing tactical eyes -->
+                        <path d="M38 54 L51 57 L49 62 L39 60 Z" fill="#aefbff" filter="url(#eyeGlow)"/>
+                        <path d="M82 54 L69 57 L71 62 L81 60 Z" fill="#aefbff" filter="url(#eyeGlow)"/>
+                    </svg>
                 </div>
                 <div class="hero-ghost-shadow"></div>
             </div>
@@ -112,7 +154,7 @@
 
     <footer>
         <p class="footer-text">
-            <span>GHOST</span> - DFIR &amp; threat research
+            <span>ghostinthe.sh</span> - DFIR &amp; threat research
         </p>
     </footer>
 

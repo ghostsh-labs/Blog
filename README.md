@@ -1,4 +1,4 @@
-# GHOST - DFIR & Threat Research
+# ghostinthe.sh - DFIR & Threat Research
 
 Live site: **https://ghostsh-labs.github.io/Blog/**
 
