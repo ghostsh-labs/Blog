@@ -13,10 +13,18 @@ tags: [clickfix, rat, delivery-chain, windows, malware, electron, flomo]
 
 ## TL;DR
 
-- The seven PE files matched their signed digests. The backdoor was in the separate `resources/app.asar` bundle.
-- I recovered the ClickFix command and ZIP. The script between them is missing.
-- The recovered code polls `finework[.]top/api/` every 30 seconds and supports remote execution. Host tasking remains unknown.
-- The `app.asar` hash matches one in a public write-up from May: same build, different stager and campaign tag
+- All seven PE files in the delivered `flomo` ZIP pass Authenticode verification with the vendor's EV certificate—the backdoor lives inside the unsigned Electron archive `resources/app.asar`.
+- The injected `background.js` beacons to `finework[.]top/api/` every 30 seconds and supports arbitrary JavaScript `eval` or dropping and running EXEs from `%TEMP%\<ms timestamp>\`.
+- The `app.asar` SHA-256 matches a public report from May with the exact same C2 and task format, but a different stager, ZIP name, and campaign tag (`kdh-main`).
+- Only the ClickFix command and final ZIP were recovered; the intermediate stager script and host tasking remain unknown.
+
+```
+CLASS   : ClickFix -> trojanized signed Electron app
+VECTOR  : PowerShell irm | iex (token-gated User-Agent / X-WUA header)
+IMPLANT : Backdoored resources/app.asar inside EV-signed flomo.exe
+C2      : finework[.]top/api/ (HTTPS POST every 30 s, TLS checks off)
+IMPACT  : Remote JS eval and arbitrary EXE drop-and-exec
+```
 
 ## Attack Chain
 
@@ -30,31 +38,39 @@ tags: [clickfix, rat, delivery-chain, windows, malware, electron, flomo]
   → task: eval(JS)  or  write files to %TEMP%\<ms timestamp>\ and exec the .exe
 ```
 
-## What happened
+## Analysis
 
-I have the original command and the ZIP it led to, but not the script `xorados[.]com` served, so I can't show which step fetches the ZIP. The request carries a user agent and a header that both contain the same token, which reads like a gate that only answers the right client.
+### 1. Token-gated ClickFix command and signed Electron wrapper
 
-`flomo.exe` and its six DLLs all verify against their signatures, and each one shows the app vendor's EV certificate. The signed files can pass an integrity check while the separate Electron bundle, `resources/app.asar`, carries the backdoor.
+The recovered ClickFix command sends matching tokens in both `-UserAgent` (`WUA/49df7fcd6f`) and `X-WUA` to `xorados[.]com`, consistent with a server-side gate that only serves the stager to matching clients.
 
-In `background.js` a function takes a task and either `eval`s its `e` field or writes its `files` map, base64-decoded, into `%TEMP%\<millisecond timestamp>\` and runs the `.exe` among them. A 30-second loop POSTs `[id, COMPUTERNAME, USERNAME, tag]` to `finework[.]top/api/` with certificate checks off and hands any `task` in the JSON reply to that function. The id is a random 8-character string kept in `%APPDATA%\setup.txt`. The tag comes from a `readme.txt` beside the exe, here `kdh-main`, which matches the ZIP's name. Strings are char-code arrays and the file ends with a `debugger`-timing guard, both standard obfuscator output.
+Recomputing the Authenticode digest for `flomo.exe` and all six bundled DLLs confirmed every PE matches its valid vendor EV signature. Because Electron loads application logic from the separate, unsigned `resources/app.asar` archive, signature-only allowlists pass the package while executing attacker code.
 
-## Same build, different campaign
+### 2. Inside `background.js`
 
-The `app.asar` SHA-256 `7a534b6f…25469` matches the one in [Luke Wilkinson's May report](https://blueteam.cool/posts/flomo-onedrive-sideload/#indicators-of-compromise) of a flomo chain delivered from different infrastructure: a `devltd[.]top` ZIP and another stager domain. Same C2, same beacon, same task format. What changes per campaign is the stager, the ZIP name and the `readme.txt` tag, so the tag and stager token (`49df7fcd6f`) help distinguish deliveries.
+Listing the ASAR archive manually and extracting `background.js` revealed an injected beacon and task handler (obfuscated with char-code string arrays and a trailing `debugger`-timing guard). Resolving the char-code arrays exposed the full C2 protocol:
 
-## How I know
+```
+Beacon : POST hxxps://finework[.]top/api/ every 30 s (TLS verification disabled)
+Body   : [id, COMPUTERNAME, USERNAME, tag]
+ID/Tag : 8-char ID in %APPDATA%\setup.txt | campaign tag in <app dir>\readme.txt ("kdh-main")
+Tasks  : task.e -> eval(JS)  |  task.files -> base64 decode to %TEMP%\<13-digit ms>\ & exec .exe
+```
 
-- **The executables verify.** I recomputed the Authenticode digest for all seven PE files and each matched its signature. High. That's why a signature check alone passes this ZIP.
-- **`app.asar` carries the backdoor.** I listed the asar by hand, extracted `background.js` and read the injected function and its helpers, resolving the char-code strings it uses (`finework.top/api/`, `setup.txt`, `\readme.txt`, `base64`, `.exe`). High.
-- **Same file as a public case.** The full SHA-256 matches the published one. High for the file; I can't say it's the same operator.
-- **The middle stager is missing.** Open: I never saw what `xorados[.]com` served, and I have no host telemetry, so I can't say what the operator tasked.
+### 3. Same build, different campaign
+
+The `app.asar` hash (`7a534b6f…25469`) is byte-for-byte identical to the sample in [Luke Wilkinson's May report](https://blueteam.cool/posts/flomo-onedrive-sideload/#indicators-of-compromise), which was delivered via `devltd[.]top` and a separate stager domain. The C2, beacon loop, and task schema are unchanged; only the stager, ZIP name (`flomokdh.zip`), stager token (`49df7fcd6f`), and `readme.txt` tag (`kdh-main`) rotate per delivery—making the tag and token useful for campaign tracking, though file reuse alone does not confirm the same operator.
+
+## Open Questions
+
+- **Missing stager & host tasking:** The script served by `xorados[.]com` was not captured, and no host telemetry was available to confirm what tasks (if any) the operator pushed.
 
 ## Detection
 
-- PowerShell running `irm ... | iex` with a custom `-UserAgent` is the paste itself.
-- An EXE started from `%TEMP%\<13-digit millisecond timestamp>\` is the app's drop-and-run folder.
-- Hunt for `flomo.exe` contacting `finework[.]top` or other destinations outside your baseline for the app.
-- Hash `resources/app.asar` against the vendor's: the exe's signature stays valid when the asar is swapped.
+- **Token-gated ClickFix PowerShell:** PowerShell running `irm ... | iex` with a custom `-UserAgent` or custom header.
+- **Timestamped `%TEMP%` execution:** Any `.exe` launched from `%TEMP%\<13-digit millisecond timestamp>\`.
+- **Unexpected `flomo.exe` egress:** `flomo.exe` contacting `finework[.]top` or destinations outside baseline app traffic.
+- **ASAR integrity checks:** Hash `resources/app.asar` against the vendor build—do not rely on `flomo.exe`'s Authenticode signature, which stays valid after the ASAR is swapped.
 
 ## ATT&CK
 

@@ -4,11 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>GHOST - DFIR &amp; Threat Research</title>
-    <meta name="description" content="A quick reference for incident response commands and Windows artifacts, plus investigation writeups and malware analysis.">
+    <meta name="description" content="Incident response writeups, malware analysis, and DFIR command and Windows artifact references.">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="GHOST">
     <meta property="og:title" content="GHOST - DFIR &amp; Threat Research">
-    <meta property="og:description" content="A quick reference for incident response commands and Windows artifacts, plus investigation writeups and malware analysis.">
+    <meta property="og:description" content="Incident response writeups, malware analysis, and DFIR command and Windows artifact references.">
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2712%27 fill=%27%23050508%27/%3E%3Cpath d=%27M32 10c-10 0-16 8-16 18v26l5-4 5 4 6-4 6 4 5-4 5 4V28c0-10-6-18-16-18z%27 fill=%27%2300d4ff%27/%3E%3Ccircle cx=%2725%27 cy=%2729%27 r=%273.5%27 fill=%27%23050508%27/%3E%3Ccircle cx=%2739%27 cy=%2729%27 r=%273.5%27 fill=%27%23050508%27/%3E%3C/svg%3E">
     <meta name="theme-color" content="#050508">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -59,12 +59,12 @@
         <section class="hero-section hero-compact">
             <div class="hero-copy">
             <h1 class="hero-title">GHOST</h1>
-            <p class="hero-subtitle">DFIR cheat sheets &amp; investigation writeups</p>
-            <p class="hero-intro">My quick reference for incident response. I keep the commands and Windows artifact notes I reach for most here, alongside writeups from investigations and malware analysis.</p>
+            <p class="hero-subtitle">DFIR investigations, malware analysis &amp; threat research</p>
+            <p class="hero-intro">Sanitized incident response writeups and malware teardowns, alongside the command and Windows artifact references I keep open on cases.</p>
             <div class="hero-actions">
-                <a href="toolkit.html" class="hero-btn primary"><i class="fas fa-terminal"></i> Browse commands</a>
+                <a href="writeups.html" class="hero-btn primary"><i class="fas fa-book-open"></i> Read writeups</a>
+                <a href="toolkit.html" class="hero-btn"><i class="fas fa-terminal"></i> Browse commands</a>
                 <a href="artifacts.html" class="hero-btn"><i class="fas fa-fingerprint"></i> Look up artifacts</a>
-                <a href="writeups.html" class="hero-btn"><i class="fas fa-book-open"></i> Read writeups</a>
             </div>
             </div>
             <div class="hero-ghost" aria-hidden="true">
@@ -77,34 +77,35 @@
             </div>
         </section>
 
-        <section class="quick-links">
-            <a href="toolkit.html" class="quick-link-card">
-                <i class="fas fa-terminal"></i>
-                <h3>Toolkit</h3>
-                <p>Command reference for triage, memory analysis, and security tools.</p>
-            </a>
-            <a href="artifacts.html" class="quick-link-card">
-                <i class="fas fa-fingerprint"></i>
-                <h3>Artifacts</h3>
-                <p>Where to find Windows artifacts, including Prefetch, ShellBags, Amcache, and event logs.</p>
-            </a>
-            <a href="about.html#projects" class="quick-link-card">
-                <i class="fas fa-code-branch"></i>
-                <h3>Projects</h3>
-                <p>GHOST-IR, an offline-first incident response workspace, and other open-source work</p>
-            </a>
-            <a href="about.html" class="quick-link-card">
-                <i class="fas fa-user-secret"></i>
-                <h3>About</h3>
-                <p>Background, certifications, and how these writeups are put together</p>
-            </a>
-        </section>
         <section class="blog-section">
             <div class="section-header">
                 <h2><i class="fas fa-rss"></i> Latest Writeups</h2>
                 <a href="writeups.html" class="view-all">All writeups</a>
             </div>
             <div class="writeups-grid" id="blog-summaries"></div>
+        </section>
+
+        <section class="quick-links">
+            <a href="about.html#projects" class="quick-link-card">
+                <i class="fas fa-code-branch"></i>
+                <h3>Projects</h3>
+                <p>GHOST-IR, an offline-first incident response workspace, and other open-source work.</p>
+            </a>
+            <a href="toolkit.html" class="quick-link-card">
+                <i class="fas fa-terminal"></i>
+                <h3>Toolkit</h3>
+                <p>Command reference for triage, KQL, memory analysis, and security tools.</p>
+            </a>
+            <a href="artifacts.html" class="quick-link-card">
+                <i class="fas fa-fingerprint"></i>
+                <h3>Artifacts</h3>
+                <p>Where to find Windows artifacts, including Prefetch, ShellBags, Amcache, and event logs.</p>
+            </a>
+            <a href="about.html" class="quick-link-card">
+                <i class="fas fa-user-secret"></i>
+                <h3>About</h3>
+                <p>Background, certifications, and how these writeups are structured.</p>
+            </a>
         </section>
 
     </main>
@@ -119,7 +120,7 @@
         <i class="fas fa-chevron-up"></i>
     </button>
 
-    <script src="js/writeups-data.js?v=678f5b50"></script>
+    <script src="js/writeups-data.js?v=4167c47d"></script>
     <script src="js/ghost-common.js"></script>
     <script src="js/home.js?v=930be18e"></script>
 </body>

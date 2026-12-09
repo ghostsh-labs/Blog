@@ -46,10 +46,10 @@ Same order every post. Drop a section if it doesn't apply; don't rename it.
    - Three steps per tactic is the most that fits in a row. On phones the blobs stack and the arrows are hidden, so the step numbers must read in order.
    - `confirmed` needs evidence in the post. Anything unproven is `suspected`, with a note saying what would confirm it. `impact` is the damage, `detected` is where a detection fired.
    - `label` under 25 characters, `sub` under 60. `icon` is a Font Awesome 6 solid name.
-4. `## What happened`: the story and what you found. Add one extra `##` section for the interesting part, if there is one.
+4. `## Analysis`: the technical breakdown in 2-3 numbered `###` stages (e.g., `### 1. Initial access`, `### 2. Loader`, `### 3. Payload and C2`). Weave proof and tools inline where each finding happens, and include 1-2 short artifact/command blocks to anchor the prose.
 5. `## Timeline`: only with real timestamps, in a code block, as `T+7 min` / `T+6 h 20 min`. Say what T is.
-6. `## How I know`: 3-5 bullets. Each one: evidence, tool or data source, finding, confidence. Confidence is `High`, `Medium` or `Low`; write `Open:` for what you couldn't answer.
-7. `## Detection`: 3-5 bullets. Each is a behavior from this case a defender could hunt or alert on, specific enough to act on (process, path, command line, port). No generic advice. No KQL unless it has been run against real data; then one query, commented, marked `Status: tested against case data`.
+6. `## Open Questions`: optional, 1-3 short bullets for what couldn't be confirmed or remains open. Drop if none.
+7. `## Detection`: 3-5 bullets with bold signal headers (`**Signal:** ...`). Each is a behavior from this case a defender could hunt or alert on, specific enough to act on (process, path, command line, port). No generic advice. No KQL unless it has been run against real data; then one query, commented, marked `Status: tested against case data`.
 8. `## ATT&CK`: `| ID | Technique | Where |`. Verify every ID on attack.mitre.org; IDs get merged (T1574.002 is now T1574.001).
 9. `## IOCs`: `### Network`, `### Hashes`, `### Host`, in code blocks. Defang everywhere, including prose and the attack chain: `hxxp://`, `1.2.3[.]4`, `example[.]com`. Leave hashes as-is.
 

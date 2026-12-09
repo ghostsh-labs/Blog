@@ -13,10 +13,18 @@ tags: [clickfix, delivery-chain, process-injection, rat, malware, windows, castl
 
 ## TL;DR
 
-- The first `node.exe` launched a second one. The second process is where I found the Rust agent's activity.
-- A ClickFix paste runs `finger.exe`, and the lines it returns are executed: IronPython, then a Python stager, then shellcode, then the CastleLoader core
-- Two of five sandbox runs received tasks. I decoded one empty response.
-- The agent is a 19.5 MB Rust remote-access and stealer tool. I couldn't find how it learned its server name
+- A ClickFix paste abuses `finger.exe` to stage IronPython, shellcode, and the CastleLoader core.
+- CastleLoader delivered NetSupport Manager plus a Node.js launcher that hollows a second `node.exe` with a 19.5 MB Rust RAT/stealer.
+- Only two of five sandbox runs received tasking; decoding one quiet check-in showed an empty `tasks: {}` reply.
+- The Rust agent queried `homelygrill[.]com` directly without firing its built-in Steam dead-drop resolver, and the domain wasn't found in the binary.
+
+```
+CLASS   : ClickFix loader -> dual RAT / stealer
+VECTOR  : Win+R paste -> finger.exe -> IronPython
+IMPLANT : CastleLoader -> NetSupport Manager + Rust agent (v0.2.109)
+C2      : elrianda[.]com (loader) / homelygrill[.]com (agent WS)
+IMPACT  : Hidden desktop, keylogging, browser/wallet/Telegram theft
+```
 
 ## Attack Chain
 
@@ -34,27 +42,35 @@ Win+R paste: cmd /c ... finger <id>@searperfect[.]com → returned lines run as 
            → Rust agent → WebSocket to homelygrill[.]com
 ```
 
-## What happened
+## Analysis
 
-The paste is a `cmd /c` one-liner that runs `finger.exe` against `searperfect[.]com` and executes what comes back. That is a batch script. It pulls IronPython 3.4.2 from GitHub, kills and restarts `explorer.exe`, and runs a zlib-compressed Python one-liner. The Python downloads `timer3` from `elrianda[.]com` with certificate checks off and `exec`s it. `timer3` hides its Base64 behind sprinkled Cyrillic letters, XORs out a shellcode with a 23-byte key and runs it from an executable heap.
+### 1. Initial access to CastleLoader
 
-The shellcode is a 6 KB downloader with hashed API lookups and stack-built strings. It fetches `/v3`, RC4-decrypts it with the file's own first 64 bytes and hands control over through a `ReplaceTextW` dialog hook. The next stage maps an embedded PE into its own process: the CastleLoader core. ANY.RUN, VirusTotal and Hybrid Analysis all tag it CastleLoader.
+The lure is a `cmd /c` one-liner that queries `searperfect[.]com` with `finger.exe` and executes the response as a batch script. That script pulls IronPython 3.4.2 from GitHub, restarts `explorer.exe`, and runs a zlib-compressed Python stager.
 
-The core fetches its settings with a 31-character token as the `User-Agent`, then talks ChaCha20 over base64. The key and nonce are 44 constant bytes in the code, so every captured check-in decodes (I'm not printing them). It crashes itself on a CIS-language system unless a marker file exists, and, when the tasking enables the check, on VMware.
+The stager fetches `timer3` from `elrianda[.]com` (TLS verification off), strips sprinkled Cyrillic characters from its Base64, XOR-decodes a 6 KB shellcode with a 23-byte key, and executes it from an executable heap. The shellcode resolves APIs by hash, downloads `/v3`, RC4-decrypts it using the file's first 64 bytes, and transfers execution via a `ReplaceTextW` hook—mapping the CastleLoader core into memory (tagged CastleLoader by ANY.RUN, VirusTotal, and Hybrid Analysis, with 11 details matching public reporting).
 
-I compared five sandbox runs. Two received tasks. One reply decoded to `tasks: {}`, another was the same size, and a simulated network returned a 404. Of the three live, unproxied ANY.RUN runs, only #4 received tasks. I couldn't determine why.
+CastleLoader checks in with a 31-character `User-Agent` token and exchanges ChaCha20-encrypted Base64 payloads using a hardcoded 44-byte key/nonce. It aborts on CIS-language systems (unless a marker file exists) and optionally on VMware. Across five sandbox runs, only two received tasks; decoding one quiet reply returned `tasks: {}`, another matched its byte size, and a simulated run hit a 404.
 
-### Inside the second stage
+### 2. NetSupport and the hollowed node.exe
 
-The three tasks name two payload hosts and one command. `obalakino[.]com` serves a ZIP of genuine NetSupport Manager files, set up silent, with two gateways on port 725. `kiriosyka[.]com` serves a 55 MB ZIP that unpacks to `C:\ProgramData\NodeView`: `node.exe`, an obfuscated `index.js`, the `ffi-rs` module and two GUID-named `.tmp` files.
+Tasking dropped two payloads: a silent NetSupport Manager install from `obalakino[.]com` (two gateways on port 725) and a 55 MB ZIP from `kiriosyka[.]com` unpacked to `C:\ProgramData\NodeView\` containing `node.exe`, an obfuscated `index.js`, `ffi-rs`, and two GUID-named `.tmp` blobs.
 
-`index.js` is only a launcher: it decrypts both files with AES-256-GCM, starts blob 1 as a thread and hands it blob 2. Blob 1 finds its APIs by hash. Hashing the export names of the DLLs on a Windows PC names all 49. They include process creation, writing into another process and thread contexts, which is process hollowing. ANY.RUN flagged the launcher `node.exe` as "Application launched itself", and five seconds later a second `node.exe index.js` appeared with 87 loaded modules against the launcher's 40. The theft and WebSocket detections belong to it, and the agent's own log says `injected host (node.exe)`. Blob 1 does more than I describe here.
+`index.js` is only a launcher: it decrypts both blobs with AES-256-GCM, starts blob 1 in a thread, and hands it blob 2. Resolving the 32-byte AES key statically with an arithmetic-only parser (without executing `index.js`) decrypted both blobs with valid GCM tags. Hashing Windows DLL export names resolved all 49 of blob 1's dynamic API imports in classic process-hollowing order (suspended `CreateProcessW`, memory write, thread context update, resume), matching the two `node.exe` processes observed in ANY.RUN #4:
 
-Blob 2 is `onedriveupdater.exe`, a Rust agent built about 15 hours before the run. The server pushes keyboard-monitor rules for 35 process names: browsers, wallets, password managers. The agent offers a hidden-desktop remote viewer, webcam, a remote shell, and browser, wallet and Telegram theft uploaded as `data.zip` (read from the code; the sandbox flagged credential and wallet access). It starts copies of itself the same way, as `index.js --watch` and `--plnag`. The `--plnag` copy shows a fake Windows Phone Link first-run window whose buttons open the real app. It is probably meant to get a phone paired; I couldn't confirm that.
+```
+Launcher : node.exe index.js   (40 loaded modules)  -> flagged "Application launched itself"
+Hollowed : node.exe index.js   (87 loaded modules)  -> WebSocket C2 + credential/wallet theft
+Agent log: injected host (node.exe)
+```
 
-It persists with a logon task, `\WebViewNode`, and `\RuntimeUtil` every two hours, a reinstaller that re-downloads from `liokida[.]com`. It also contains a Steam dead-drop resolver: it can read a hex string from a Steam profile and decode a server name from it. It never fired. The agent's first DNS query was `homelygrill[.]com` itself: no Steam name and no `/health` probe before it. That name is not in the file in plain text, UTF-16, reversed, base64, hex, XOR or in pieces, so how the agent learned it is still open.
+### 3. The Rust agent
 
-I used an AI assistant during analysis and kept a list of its wrong calls. Reproducing the results caught those errors.
+Blob 2 is `onedriveupdater.exe`, a 19.5 MB Rust agent compiled ~15 hours before the run. The decrypted PE contains the exact sandbox log strings (`kbd watcher installed`, `task uploaded`), version `0.2.109`, and the reinstaller mutex, tying the binary directly to the dynamic run.
+
+Over WebSocket, the server pushes keyboard-monitor rules for 35 browsers, wallets, and password managers. The binary also implements hidden-desktop control, webcam capture, a remote shell, and browser/wallet/Telegram theft staged as `data.zip`. It spawns `--watch` and `--plnag` copies the same way; `--plnag` displays a fake Windows Phone Link prompt whose buttons open the real app (likely to nudge phone pairing, unconfirmed).
+
+Persistence uses a logon task (`\WebViewNode`) plus a two-hour reinstaller task (`\RuntimeUtil`) pulling from `liokida[.]com`. Although the binary includes a Steam profile dead-drop resolver, it never fired—the agent queried `homelygrill[.]com` directly with no prior Steam lookup or `/health` probe.
 
 ## Timeline
 
@@ -69,21 +85,18 @@ T+6 min  NetSupport client32.exe starts from a scheduled task
 T+16 min crypto-wallet access flagged by the sandbox
 ```
 
-## How I know
+## Open Questions
 
-- **Blob 1 hollows a second `node.exe`.** The 49 API names from the export-name wordlist, the call order in the code (suspended `CreateProcessW`, then memory writes, thread context, resume), and ANY.RUN #4's process list with module counts. High.
-- **The blobs are what the launcher says.** I resolved the 32-number AES key in `index.js` with a parser that only accepts numbers and arithmetic, never running it. Both GCM tags verified, and a wrong key fails outright. High.
-- **The sandbox log is this agent.** The run's log lines (`kbd watcher installed`, `task uploaded`), the version `0.2.109` and the reinstaller mutex are strings in the decrypted PE. High.
-- **The server returned an empty task list in one run.** I decoded `tasks: {}` from the capture. The other reply was the same size, so its contents remain unverified.
-- **The family name.** Three services tag it CastleLoader and eleven details match published analysis. Medium: I haven't seen a public write-up of the agent half.
+- **C2 discovery:** `homelygrill[.]com` does not appear in the decrypted Rust binary in plaintext, UTF-16, reversed, Base64, hex, XOR, or split chunks, and the Steam resolver never fired.
+- **Tasking gate:** Only ANY.RUN #4 received tasks among the three live, unproxied sandbox runs; one quiet reply decoded to `tasks: {}`, and the other matched its size (unverified).
 
 ## Detection
 
-- `finger.exe` running at all is worth an alert: it is rarely run on purpose, and here its output was executed as a batch.
-- A `node.exe` under `C:\ProgramData\` that starts another `node.exe` is the launcher and its hollowed child.
-- Compare a `node.exe` in memory with its file on disk: the agent's copies had far more loaded modules (87) than the launcher (40).
-- A `node.exe` that opens a WebSocket to `/api/v1/agent/ws` on a rare domain is the agent talking.
-- NetSupport `client32.exe` running from `C:\ProgramData\...\Network`, started by a scheduled task, with a gateway on port 725.
+- **`finger.exe` execution:** Alert on any `finger.exe` invocation—rarely legitimate, and here its stdout was executed as a batch script.
+- **Self-spawning `node.exe` in `ProgramData`:** Hunt for `node.exe` under `C:\ProgramData\` spawning a child `node.exe` (launcher -> hollowed host).
+- **Module-count / image anomaly:** Compare in-memory `node.exe` against disk; hollowed copies loaded 87 modules vs. the launcher's 40.
+- **Agent WebSocket C2:** `node.exe` opening a WebSocket to `/api/v1/agent/ws` on a rare or newly registered domain.
+- **Silent NetSupport staging:** `client32.exe` running from `C:\ProgramData\...\Network` via scheduled task and connecting to a gateway on port 725.
 
 ## ATT&CK
 

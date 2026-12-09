@@ -13,11 +13,19 @@ tags: [vishing, quick-assist, ditto, dll-sideload, rat, domain-compromise, deliv
 
 ## TL;DR
 
-- Vishing call, then an accepted Quick Assist session gave the operator the keyboard
-- First payload was blocked by Defender; the second, a RAT side-loaded through a fake `vcruntime140.dll` in a copy of Ditto, landed three minutes later
-- C2 over UDP/53, encrypted, to `45.55.94[.]174`
-- DCSync was observed 30 minutes after Quick Assist began. I treated KRBTGT as exposed. The NTLM relay was inferred.
-- Three footholds by the 48-minute mark; no ransomware, so access looks like the goal
+- A vishing call talked a user into accepting a Quick Assist session, handing the operator interactive keyboard access.
+- Defender blocked the first MSI side-load (`pdf24.exe` + `userenv.dll`), but a second MSI landed three minutes later—side-loading the same Botan 3 RAT via a fake `vcruntime140.dll` beside `Ditto.exe`.
+- The implant beaconed to `45.55.94[.]174` over raw UDP/53; PetitPotam coercion hit a DC at T+18 min, and DCSync from the workstation followed at T+30 min (KRBTGT treated as exposed).
+- By T+48 min the operator had RDP'd to two more servers with an over-privileged service account and installed GetScreen and DWAgent—no ransomware deployed, pointing to access brokering.
+
+```
+CLASS   : Vishing / RMM -> DLL side-load -> domain compromise
+VECTOR  : Vishing call -> Quick Assist -> MSI installers
+IMPLANT : Botan 3 AES-GCM RAT (fake vcruntime140.dll in Ditto)
+C2      : 45.55.94[.]174 (UDP/53 non-DNS)
+IMPACT  : DCSync (KRBTGT exposed), 3 persistent footholds (GetScreen + DWAgent)
+TTC     : 30 min (Quick Assist to DCSync)
+```
 
 ## Attack Chain
 
@@ -32,19 +40,28 @@ Vishing call → Quick Assist session → recon
   → RDP with an over-privileged service account → GetScreen + DWAgent
 ```
 
-## What happened
+## Analysis
 
-The operator called the user and talked them into accepting a Quick Assist session. Two minutes of `whoami`, `ipconfig` and `net user /domain` later, they pulled an MSI from `45.61.163[.]226`. The first one tried to side-load a malicious `userenv.dll` under `pdf24.exe`, and Defender blocked it. The strings were enough to identify the family anyway: a Botan 3 AES-GCM RAT built with MinGW, with the C2 base64-encoded inside.
+### 1. Vishing, Quick Assist, and rapid payload swap
 
-Three minutes later a second MSI worked. It installed a copy of Ditto, an open-source clipboard manager, under `%LOCALAPPDATA%\Ditto\`, with a fake `vcruntime140.dll` next to it and a Startup shortcut for persistence. Ditto loads the local DLL ahead of the System32 copy, so the implant runs inside a legitimate signed-looking process. Ditto is a good host because a clipboard manager already makes API calls that would look suspicious in anything else.
+The operator called the user and coached them into accepting a Quick Assist session. After two minutes of `whoami`, `ipconfig`, and `net user /domain`, they downloaded `pd_53updates.msi` from `45.61.163[.]226` to side-load a malicious `userenv.dll` under `pdf24.exe`. Defender blocked it (`Potential Side-Loaded Behavior Was Blocked`), costing the operator roughly 90 seconds.
 
-The implant beacons to `45.55.94[.]174` on UDP/53. It isn't a real resolver and the packets aren't valid DNS, so it's DNS-as-transport with an AES-256-GCM beacon inside.
+Three minutes later, `dt_53updates.msi` succeeded. It installed Ditto (an open-source clipboard manager) into `%LOCALAPPDATA%\Ditto\` alongside a fake `vcruntime140.dll` and a Startup folder shortcut (`Ditto.lnk`). Because Windows resolves DLLs from the application directory before `System32`, `Ditto.exe` loaded the implant directly—and a clipboard manager already makes API calls that blend in well. Static strings tied the quarantined Stage 1 `userenv.dll` and the fake `vcruntime140.dll` to the exact same build:
 
-## Straight to the domain
+```
+Compiler : GCC: (GNU) 13-win32
+Crypto   : Botan 3.0.0 (unreleased), AES-256/GCM
+C2 (b64) : NDUuNTUuOTQuMTc0  ->  45.55.94[.]174 (UDP/53)
+GUID     : 573d2149-b7b1-4d54-b0d4-403195f3984e
+```
 
-About nine minutes after the second MSI, PetitPotam coercion hit a domain controller over `\PIPE\efsrpc`, and the DC then made an outbound connection to `167.172.212[.]171`, a DigitalOcean-hosted VPS. That's consistent with a coerced authentication being relayed. About eleven minutes later the workstation ran DCSync against that DC. What the relay targeted (AD CS enrollment, LDAP, something else) isn't confirmed, and neither is how it turned into replication rights. The scope of the replication request led me to treat KRBTGT as exposed.
+Traffic to `45.55.94[.]174:53/UDP` went to an external non-resolver IP with malformed (non-DNS) payloads, confirming DNS-as-transport (AES-256-GCM wrapping is inferred from the Botan strings and beacon template; traffic was not decrypted).
 
-The operator used an over-privileged service account to RDP to two more servers and dropped GetScreen.me and DWAgent on each. By the end there were three footholds, and the blocked first payload cost them maybe ninety seconds.
+### 2. Coercion, DCSync, and lateral persistence
+
+Nine minutes after Ditto landed, Advanced Hunting showed PetitPotam coercion against a domain controller over `\PIPE\efsrpc`, immediately followed by the DC connecting out to a DigitalOcean VPS (`167.172.212[.]171`)—consistent with a relayed authentication. Eleven minutes later, the workstation issued `DRSGetNCChanges` (DCSync) against that DC. Because the replication scope covered KRBTGT, we treated KRBTGT as compromised.
+
+The operator then used an over-privileged service account to RDP to two additional servers and deployed GetScreen.me and DWAgent on both, establishing three persistent footholds within 48 minutes.
 
 ## Timeline
 
@@ -62,21 +79,18 @@ T+45 min   RDP to third host
 T+48 min   GetScreen / DWAgent persistence on both
 ```
 
-## How I know
+## Open Questions
 
-- **Both payloads are the same family.** The quarantined Stage 1 `userenv.dll` and the fake `vcruntime140.dll` share the same strings: Botan 3 AES-256/GCM, `GCC: (GNU) 13-win32`, the same base64 C2 and the same implant GUID. Static strings from both files. High.
-- **It's a side-load, not a replaced runtime.** `Ditto.exe` sits beside a `vcruntime140.dll` whose hash and strings are the implant's. Windows prefers the application directory in the DLL search order. High.
-- **The C2 is DNS-as-transport.** The destination was an external IP on UDP/53, not a corporate or public resolver, and the packet contents weren't valid DNS queries. High. The AES-GCM wrapping comes from the Botan strings and the beacon template; I didn't decrypt traffic, so Medium.
-- **PetitPotam and relay.** I found this hunting for PetitPotam in Advanced Hunting: EFSRPC pipe (`\PIPE\efsrpc`) activity against the DC, then the DC making an outbound connection to a DigitalOcean-hosted VPS. High on the coercion. The relay is inferred from that outbound connection, and the relay target isn't confirmed.
-- **DCSync.** `DRSGetNCChanges` from a workstation to a DC. A workstation doesn't replicate directory data. High. I'm treating KRBTGT as compromised because the replication request covers it.
+- **NTLM relay target & escalation path:** The DC's outbound connection to `167.172.212[.]171` after `\PIPE\efsrpc` coercion points to a relay, but the relay target (AD CS, LDAP, etc.) and how it yielded replication rights remain unconfirmed.
+- **C2 payload decryption:** UDP/53 packets were not decrypted; AES-256-GCM framing is inferred from static Botan strings.
 
 ## Detection
 
-- Defender caught Stage 1 as `Potential Side-Loaded Behavior Was Blocked`; Stage 2 wasn't caught. Keep that alert routed to the SOC rather than just blocked.
-- `vcruntime140.dll` loaded from an app folder under `%LOCALAPPDATA%` instead of System32 is the side-load. Portable apps do this too, so pair it with a Startup `.lnk` created the same day.
-- UDP/53 to an IP that isn't one of your resolvers is a cheap tell. Malformed query structure confirms it.
-- `msiexec` launching an MSI from an external download within minutes of a Quick Assist session starting.
-- Directory replication (`DRSGetNCChanges`) requested by a machine that isn't a domain controller is DCSync.
+- **Triage blocked side-loads:** Defender blocked Stage 1 as `Potential Side-Loaded Behavior Was Blocked`, then missed Stage 2 three minutes later—route blocked side-load alerts to the SOC instead of treating them as closed.
+- **`vcruntime140.dll` under `%LOCALAPPDATA%`:** Side-loaded runtimes outside `System32` can occur in portable apps, so correlate with a same-day Startup `.lnk` creation.
+- **External non-DNS UDP/53:** Any host sending UDP/53 to an IP outside your configured resolvers, especially with malformed DNS structure.
+- **Post-Quick Assist MSI installs:** `msiexec` launching a freshly downloaded MSI within minutes of a Quick Assist session starting.
+- **Workstation DCSync:** `DRSGetNCChanges` initiated by any host that is not a domain controller.
 
 ## ATT&CK
 
