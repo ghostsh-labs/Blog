@@ -1,0 +1,130 @@
+{
+  "title": "After NemesIIS, a Python EtherRAT Asks Ethereum for Its C2",
+  "subtitle": "A NemesIIS exploit drops a PowerShell loader that brings its own Python and runs an EtherRAT build that reads its C2 from an Ethereum contract.",
+  "meta": [
+    { "k": "Source", "v": "Exploit command line and recovered loader" },
+    { "k": "Family", "v": "EtherRAT (Python variant)" },
+    { "k": "Published", "v": "2026-12-11" },
+    { "k": "C2", "v": "Ethereum contract (EtherHiding)" }
+  ],
+  "phases": [
+    { "id": "ia", "name": "Initial Access", "ta": "TA0001" },
+    { "id": "ex", "name": "Execution", "ta": "TA0002" },
+    { "id": "de", "name": "Defense Evasion", "ta": "TA0005" },
+    { "id": "pe", "name": "Persistence", "ta": "TA0003" },
+    { "id": "c2", "name": "Command & Control", "ta": "TA0011" },
+    { "id": "di", "name": "Discovery", "ta": "TA0007" }
+  ],
+  "nodes": [
+    {
+      "id": "rce",
+      "phase": "ia",
+      "type": "confirmed",
+      "icon": "server",
+      "label": "NemesIIS RCE",
+      "sub": "CVE-2026-142748 runs cmd /c on the IIS host",
+      "technique": "T1190",
+      "desc": "The exploit command wraps an encoded PowerShell cradle and writes output to %TEMP%\\o and %TEMP%\\e with an echo NEMESIIS-END marker.",
+      "notes": "High: the command line survived in full. The parent process wasn't in what I had."
+    },
+    {
+      "id": "cradle",
+      "phase": "ex",
+      "type": "confirmed",
+      "icon": "terminal",
+      "label": "Encoded cradle",
+      "sub": "IEX DownloadString of 1.ps1",
+      "technique": "T1059.001",
+      "desc": "powershell -EncodedCommand forces TLS 1.2 and runs 1.ps1 from the loader host.",
+      "iocs": ["hxxp://45.86.68[.]64/1.ps1"]
+    },
+    {
+      "id": "pyget",
+      "phase": "ex",
+      "type": "confirmed",
+      "icon": "box-open",
+      "label": "Brings its own Python",
+      "sub": "Embeddable 3.11.7 zip, extracted from memory",
+      "technique": "T1105",
+      "desc": "The loader downloads the official python-3.11.7-embed-amd64.zip into a MemoryStream and extracts it under EdgeComponentStaging. It retries 3 times and reports each failure to /debug?m= on the loader host.",
+      "iocs": ["hxxp://45.86.68[.]64/debug?m=", "%TEMP%\\EdgeComponentStaging\\python-3.11.7-embed-amd64\\", "f0f436e4958bdffbd1f9fcdea4ea4ca33cdcdf66d6127d7e26df7dc22f1164fa"]
+    },
+    {
+      "id": "decrypt",
+      "phase": "de",
+      "type": "confirmed",
+      "icon": "lock-open",
+      "label": "XOR + AES payload",
+      "sub": "417 shuffled chunks, rolling XOR, AES-256-CBC",
+      "technique": "T1027",
+      "desc": "The implant is reassembled from 417 Base64 chunks by an index array. A rolling XOR fed by the previous ciphertext byte runs first, then AES-256-CBC. The plaintext .py is written to disk.",
+      "iocs": ["%TEMP%\\EdgeComponentStaging\\<16-hex>.py", "cf2dc075d656abbecdd7bbb15f99e5e95466b69c00503e4237e9613c6341cef9"],
+      "notes": "High: decrypted with my own reimplementation."
+    },
+    {
+      "id": "geo",
+      "phase": "de",
+      "type": "confirmed",
+      "icon": "globe",
+      "label": "CIS geofence",
+      "sub": "Language match: delete install folder, exit",
+      "technique": "T1614.001",
+      "desc": "Checks the locale and GetUserDefaultUILanguage against CIS languages. On a match it deletes its install folder and exits."
+    },
+    {
+      "id": "persist",
+      "phase": "pe",
+      "type": "confirmed",
+      "icon": "calendar-check",
+      "label": "Edge-named persistence",
+      "sub": "Startup .cmd + ONLOGON task, both into %TEMP%",
+      "technique": "T1053.005",
+      "desc": "Writes MicrosoftEdgeUpdate.cmd to Startup and creates MicrosoftEdgeUpdateTask<4-hex>. Both run the .py in %TEMP%; there's no self-copy, so clearing EdgeComponentStaging breaks persistence.",
+      "iocs": ["MicrosoftEdgeUpdate.cmd", "MicrosoftEdgeUpdateTask<4-hex>"]
+    },
+    {
+      "id": "eth",
+      "phase": "c2",
+      "type": "confirmed",
+      "icon": "link",
+      "label": "C2 from Ethereum",
+      "sub": "eth_call to 7 public RPCs, most common answer",
+      "technique": "T1102.001",
+      "desc": "The C2 URL is read from a smart contract with selector 0x7d434425 and refreshed every 300 s. I ran the same call and got proxy2.plexmex1bcd[.]tech. The contract is new: one wallet funded, deployed and set it in 72 seconds, then moved it to proxy2 3 h 48 min later.",
+      "iocs": ["0xe2204a0869ace9db931fb79730ae9fa867a67de8", "0x9273d0f83E040300d0AF2CCd6e36d80626ee844e", "plexmex1bcd[.]tech", "proxy2.plexmex1bcd[.]tech", "68.164.5[.]179"],
+      "notes": "High: on-chain history has only three transactions, all from the owner wallet."
+    },
+    {
+      "id": "exec",
+      "phase": "c2",
+      "type": "confirmed",
+      "icon": "code",
+      "label": "exec() of tasks",
+      "sub": "RSA-wrapped AES, fake image/CSS polling",
+      "technique": "T1059.006",
+      "desc": "After an RSA-OAEP key exchange, it long-polls fake .png/.css URLs with X-Bot-Type: python and runs any reply with exec() in a thread. In the sandbox, two replies of about 26 KB arrived right after check-in.",
+      "iocs": ["X-Bot-Type: python", "aa3e9988-5b7b-4f72-89ee-ae797b369ba1"]
+    },
+    {
+      "id": "recon",
+      "phase": "di",
+      "type": "impact",
+      "icon": "magnifying-glass",
+      "label": "Automatic host recon",
+      "sub": "Language, OS, RAM, domain, MachineGuid, GPU, AV",
+      "technique": "T1082",
+      "desc": "About 5 s after check-in, pythonw.exe spawned hidden PowerShell, wmic and reg query to profile the host: UI language, OS name, RAM, domain membership, MachineGuid, GPU and antivirus. The same set ran twice.",
+      "notes": "High for the behaviour (sandbox process tree). A second, instrumented run drew only encrypted // ping heartbeats and no task, so tasking past the first triage looks operator-gated. Module source not recovered."
+    }
+  ],
+  "edges": [
+    ["rce", "cradle"],
+    ["cradle", "pyget"],
+    ["pyget", "decrypt"],
+    ["decrypt", "geo"],
+    ["geo", "persist"],
+    ["persist", "eth"],
+    ["eth", "exec"],
+    ["exec", "recon"]
+  ]
+}
