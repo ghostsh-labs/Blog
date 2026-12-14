@@ -1,0 +1,139 @@
+[
+  {
+    "id": "ir-process",
+    "title": "DFIR Process (PICERL)",
+    "order": 1,
+    "icon": "fa-list-check",
+    "defaultOpen": true,
+    "summary": "Core incident response workflow. Confirm scope and preserve volatile evidence before wiping or rebooting.",
+    "columns": ["Phase", "Goal", "Key Actions & Outputs"],
+    "rows": [
+      ["1. Preparation", "Ready tooling & visibility", "Keep KAPE/Velociraptor/WinPmem staged, confirm log retention (4688, 4104, Sysmon), verify jump-box & write-blockers."],
+      ["2. Identification", "Confirm & scope the incident", "Validate alert, identify patient zero, pivot on IOCs (hashes, IPs, accounts, hosts) to map full blast radius."],
+      ["3. Containment", "Stop bleed without tipping off", "Short-term: isolate host (EDR/VLAN), disable compromised accounts/tokens. Long-term: block C2, patch entry point."],
+      ["4. Acquisition", "Preserve defensible evidence", "Follow RFC 3227 volatility order: RAM -> live network/procs -> KAPE triage / disk image. SHA256 hash + chain of custody."],
+      ["5. Analysis", "Build the timeline & root cause", "Parse EVTX (Hayabusa/Chainsaw/EvtxECmd) + EZTools + memory. Pivot around patient zero timestamp to reconstruct initial access -> persistence -> lateral movement -> impact."],
+      ["6. Eradication & Recovery", "Remove foothold & validate clean", "Remove persistence (tasks, services, Run keys, WMI, web shells), reset creds/KRBTGT if AD hit, rebuild if rootkit/unknown scope, monitor closely."],
+      ["7. Lessons Learned", "Close gaps & write detections", "Document timeline, root cause, detection rules (Sigma/KQL), and hardening fixes while details are fresh."]
+    ]
+  },
+  {
+    "id": "windows-event-ids",
+    "title": "High-Value Windows Event IDs",
+    "order": 2,
+    "icon": "fa-scroll",
+    "defaultOpen": true,
+    "summary": "Most common event IDs across Windows IR engagements. Start here when triaging EVTX with EvtxECmd, Chainsaw, or Hayabusa.",
+    "columns": ["Event ID", "Log", "Meaning", "IR Value"],
+    "rows": [
+      ["4624 / 4625", "Security", "Successful / Failed logon", "Track lateral movement, brute force, and Logon Type (especially 3, 9, 10)."],
+      ["4648", "Security", "Logon using explicit credentials", "RunAs / PsExec / lateral pivoting from a host using alternate creds."],
+      ["4672", "Security", "Special privileges assigned to logon", "Confirms admin/SYSTEM-level session established (pair with 4624 Logon ID)."],
+      ["4688", "Security", "New process created", "Parent process, target process, and command line (requires GPO command-line auditing)."],
+      ["4697 / 7045", "Security / System", "New service installed", "Classic persistence & PsExec/SMBExec lateral movement; inspect ImagePath."],
+      ["4698 / 106", "Security / TaskScheduler", "Scheduled task created / registered", "Inspect XML action, trigger, and author for persistence."],
+      ["4720 / 4732", "Security", "User created / added to local group", "Backdoor local admin accounts (Administrators, Remote Desktop Users)."],
+      ["4768 / 4769 / 4776", "Security (DC)", "Kerberos TGT / TGS / NTLM auth", "Kerberoasting (RC4 0x17), Golden/Silver tickets, Pass-the-Hash."],
+      ["1102 / 104", "Security / System", "Audit / Event log cleared", "Anti-forensics red flag — check SubjectUserName and surrounding timestamps."],
+      ["4103 / 4104", "PowerShell Operational", "Module / Script Block logging", "Captures deobfuscated PowerShell payloads even when -EncodedCommand is used."],
+      ["1149", "TerminalServices-RCM", "RDP auth succeeded (network layer)", "Logs source IP and username before full Windows logon (correlate with 4624 Type 10)."],
+      ["21 / 24 / 25", "TerminalServices-LSM", "RDP logon / disconnect / reconnect", "Tracks interactive RDP session lifecycle and source IP."],
+      ["1116 / 1117 / 5001", "Windows Defender", "Malware detected / action / RTP disabled", "Early warning of dropped payloads or attacker tampering with AV."],
+      ["1 / 3 / 7", "Sysmon", "Process create / Network / Image load", "Full command line + hashes, outbound C2 connections, DLL sideloading."],
+      ["8 / 10", "Sysmon", "CreateRemoteThread / ProcessAccess", "Process injection and LSASS credential dumping (TargetImage = lsass.exe)."],
+      ["11 / 12-14 / 15 / 22", "Sysmon", "File create / Registry / ADS / DNS", "Payload drops, persistence edits, Mark-of-the-Web streams, C2 DNS lookups."]
+    ]
+  },
+  {
+    "id": "logon-types",
+    "title": "Windows Logon Types (4624 / 4625)",
+    "order": 3,
+    "icon": "fa-right-to-bracket",
+    "defaultOpen": true,
+    "summary": "Always check the LogonType field on 4624/4625 events — it separates physical console use from SMB, RDP, and credential abuse.",
+    "columns": ["Type", "Name", "What It Means", "IR Red Flags"],
+    "rows": [
+      ["2", "Interactive", "Local keyboard/console logon (or Hyper-V/VMware console)", "Unexpected interactive logon on a server or service account."],
+      ["3", "Network", "SMB, WMI, WinRM, PsExec, network share access", "Most common lateral movement type; inspect Source Network Address and Auth Package (NTLM vs Kerberos)."],
+      ["4", "Batch", "Scheduled task execution", "Attacker persistence running under compromised user or service creds."],
+      ["5", "Service", "Windows service startup", "Check if paired with newly installed service (7045) or weird account."],
+      ["7", "Unlock", "Workstation screen unlock (also RDP reconnect)", "Confirms physical/interactive presence; note RDP reconnects also log Type 7."],
+      ["8", "NetworkCleartext", "Cleartext credentials over network (IIS Basic, WinRM Basic)", "Rare in modern AD — flag immediately if seen unexpectedly."],
+      ["9", "NewCredentials", "RunAs /netonly — local token unchanged, new creds for network", "Strong indicator of Pass-the-Hash, Overpass-the-Hash, or Cobalt Strike make_token."],
+      ["10", "RemoteInteractive", "RDP / Terminal Services logon", "Correlate with TerminalServices-RCM 1149 and LSM 21/25 for source IP."],
+      ["11", "CachedInteractive", "Offline logon using cached domain credentials", "Laptop off-network; unusual on always-connected servers."]
+    ]
+  },
+  {
+    "id": "windows-processes",
+    "title": "Core Windows Processes (Know Normal)",
+    "order": 4,
+    "icon": "fa-microchip",
+    "defaultOpen": false,
+    "summary": "SANS FOR508 / GCFA baseline for spotting masquerading, rogue parents, or injected processes in Volatility, EDR, and live triage.",
+    "columns": ["Process", "Expected Path", "Normal Parent", "Normal Account & Count", "Red Flags"],
+    "rows": [
+      ["System (PID 4)", "N/A (kernel)", "None", "Local System · 1 instance", "Non-PID 4, or has a disk path."],
+      ["smss.exe", "%SystemRoot%\\System32\\", "System (PID 4)", "Local System · 1 persistent", "Wrong path, multiple persistent copies, non-System parent."],
+      ["csrss.exe", "%SystemRoot%\\System32\\", "smss.exe (exits, so parent missing)", "Local System · 2+ (Session 0 + user sessions)", "Running outside System32, spelling spoof (csrsss.exe)."],
+      ["wininit.exe", "%SystemRoot%\\System32\\", "smss.exe (exits)", "Local System · 1 (Session 0)", "Multiple instances or running in Session 1+."],
+      ["services.exe", "%SystemRoot%\\System32\\", "wininit.exe", "Local System · 1 (Session 0)", "Wrong parent, multiple instances, spawned from non-System32."],
+      ["lsass.exe", "%SystemRoot%\\System32\\", "wininit.exe", "Local System · 1 (Session 0)", "More than 1 instance, wrong path, or child processes spawned by lsass."],
+      ["svchost.exe", "%SystemRoot%\\System32\\", "services.exe", "SYSTEM / LocalService / NetworkService · Many", "Parent != services.exe, missing -k <group> flag, running as normal user, wrong path."],
+      ["winlogon.exe", "%SystemRoot%\\System32\\", "smss.exe (exits)", "Local System · 1 per user session", "Wrong path or unexpected parent."],
+      ["explorer.exe", "%SystemRoot%\\", "userinit.exe (exits)", "Logged-on user · 1 per user session", "Running from System32/Temp/AppData, or spawning PowerShell/cmd suspiciously."],
+      ["RuntimeBroker.exe", "%SystemRoot%\\System32\\", "svchost.exe (-k DcomLaunch)", "Logged-on user · 1+", "Parent != svchost.exe, wrong path, or missing -Embedding argument."],
+      ["taskhostw.exe", "%SystemRoot%\\System32\\", "svchost.exe (-k netsvcs)", "Logged-on user / LocalService · 1+", "Wrong path or non-svchost parent."]
+    ]
+  },
+  {
+    "id": "lateral-movement",
+    "title": "Lateral Movement Artifact Matrix",
+    "order": 5,
+    "icon": "fa-arrows-left-right",
+    "defaultOpen": false,
+    "summary": "Map how attackers pivot host-to-host by correlating artifacts on BOTH the source pivot box and target victim box.",
+    "columns": ["Method", "Source Host Artifacts", "Target Host Artifacts", "Key Event IDs"],
+    "rows": [
+      ["RDP", "Terminal Server Client\\Servers MRU, Default.rdp, RDP Bitmap Cache (bcache*.bmc), Credential Manager", "4624 Type 10, TerminalServices-RCM 1149, LSM 21/24/25, User profile created, ShellBags/UserAssist", "Src: RDPClient 1024/1102 · Dst: 4624 (T10), 1149, 21/25"],
+      ["SMB / PsExec", "Prefetch/Amcache/ShimCache for psexec.exe, NTUSER Mounted/Share history, Sysmon 3 (port 445)", "PSEXESVC.exe in C:\\Windows\\, Service installed (7045), Named pipe activity, 4624 Type 3, 5140/5145 (ADMIN$/IPC$)", "Dst: 4624 (T3), 5140, 5145, 7045, 4697"],
+      ["WMI (wmic / Impacket)", "Process cmdline (wmic /node:), Sysmon 3 (port 135 + high RPC ports)", "WmiPrvSE.exe spawning cmd/powershell/rundll32, 4624 Type 3, WMI-Activity Operational log", "Dst: 4624 (T3), 4688 (parent WmiPrvSE.exe), WMI 5857-5861"],
+      ["WinRM / PSRemoting", "PowerShell Operational 4104, WinRM Operational log, Sysmon 3 (5985/5986)", "wsmprovhost.exe spawning PowerShell/child procs, 4624 Type 3, WinRM Operational 91/169, PowerShell 400/4104", "Dst: 4624 (T3), WinRM 91, PS 4104 (host = ServerRemoteHost)"],
+      ["Remote Scheduled Task", "schtasks /s <host> /create, at.exe, Sysmon 3 (445/135)", "XML in C:\\Windows\\System32\\Tasks\\, Registry TaskCache, svchost (-k netsvcs) launching task payload", "Dst: 4624 (T3), 4698, TaskScheduler 106/200/201"],
+      ["DCOM", "PowerShell/script instantiating MMC20/ShellWindows/Excel COM objects, Sysmon 3 (135 + ephemeral)", "mmc.exe / explorer.exe / excel.exe with -Embedding spawning unexpected child process, 4624 Type 3", "Dst: 4624 (T3), 4688 (unusual parent with -Embedding)"]
+    ]
+  },
+  {
+    "id": "ntfs-timestamps",
+    "title": "NTFS Timestamps (MACB & Timestomping)",
+    "order": 6,
+    "icon": "fa-clock",
+    "defaultOpen": false,
+    "summary": "File movement changes $STANDARD_INFORMATION ($SI) and $FILE_NAME ($FN) differently. Compare both in MFTECmd output to catch timestomping.",
+    "columns": ["File Operation", "$SI (Modified / Accessed / Changed / Born)", "$FN (Born / Modified)", "Forensic Takeaway"],
+    "rows": [
+      ["New File Created", "M, A, C, B all set to creation time", "All set to creation time", "Baseline: $SI and $FN match closely."],
+      ["File Copied (same or diff volume)", "M preserved from source; A, C, B set to copy time", "All set to copy time", "Classic tell: Modified (M) is OLDER than Born (B) — normal for copied/downloaded files."],
+      ["File Moved (same volume)", "M, A, B preserved; C (entry modified) updated", "Usually unchanged (updated on rename/move)", "Original creation time survives local moves."],
+      ["File Moved (different volume)", "Acts like Copy + Delete: M preserved; A, C, B = move time", "Set to move time on destination", "Cross-volume move resets Born (B) on destination."],
+      ["Timestomping (Win32 API)", "$SI M/A/B backdated to mimic system file; often .0000000 zeroed subseconds", "$FN stays at true kernel creation time (cannot be set from user-space)", "RED FLAG: $SI Born < $FN Born, or zeroed nanoseconds on $SI. Cross-check $UsnJrnl, Prefetch, and EVTX."]
+    ]
+  },
+  {
+    "id": "volatility-triage",
+    "title": "Evidence Triage & Order of Volatility",
+    "order": 7,
+    "icon": "fa-shield-halved",
+    "defaultOpen": false,
+    "summary": "RFC 3227 acquisition order plus quick decision rules for live triage vs full dead-box imaging.",
+    "columns": ["Priority / Topic", "What To Capture", "Why / Practical Rule"],
+    "rows": [
+      ["1. RAM (Most Volatile)", "WinPmem / AVML memory dump", "Captures injected shellcode, decrypted C2 configs, unlinked procs, network sockets, and cleartext keys lost on reboot."],
+      ["2. Live Network & System State", "tcpvcon, netstat, pslist/cmdline, logged-on sessions, ARP/DNS cache", "Volatile state shifts every second — grab before isolating if safe, or via EDR/Velociraptor."],
+      ["3. Fast Disk Triage", "KAPE !SANS_Triage (--vhdx) or Velociraptor KapeFiles", "90% of IR answers live in EVTX, $MFT, $J, Registry, Prefetch, Amcache, LNK, SRUM — minutes instead of hours."],
+      ["4. Full Disk Image", "dd / ewfacquire / FTK Imager (with write-blocker)", "Required for legal/HR/insider cases, deleted file carving, or unallocated space recovery."],
+      ["5. Off-Box Telemetry", "SIEM, EDR, firewall, DNS/proxy, Entra ID / M365 Unified Audit Log", "Harder for an attacker to tamper with; critical when local EVTX was cleared (1102/104)."],
+      ["Integrity & Notes", "SHA256 hash immediately + contemporaneous log", "Hash before & after transfer. Record exact UTC timestamps, hostnames, and every command run."]
+    ]
+  }
+]

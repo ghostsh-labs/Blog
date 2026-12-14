@@ -13,16 +13,28 @@
         "command": "kape.exe --tsource C: --tdest C:\\kape_out --target !SANS_Triage"
       },
       {
+        "id": "kape-triage-vhdx",
+        "title": "SANS Triage → VHDX Container",
+        "description": "Package triage into a VHDX to preserve NTFS timestamps and ADS during transfer.",
+        "command": "kape.exe --tsource C: --tdest C:\\kape_out --target !SANS_Triage --vhdx HOSTNAME"
+      },
+      {
         "id": "kape-triage-remote",
         "title": "SANS Triage → Network Share",
-        "description": "Collect triage artifacts to a UNC path or external drive.",
-        "command": "kape.exe --tsource C: --tdest \\\\share\\evidence\\HOSTNAME --target !SANS_Triage"
+        "description": "Collect triage artifacts directly to a UNC path or external drive.",
+        "command": "kape.exe --tsource C: --tdest \\\\share\\evidence\\HOSTNAME --target !SANS_Triage --vhdx HOSTNAME"
       },
       {
         "id": "kape-ezparser",
         "title": "Collect + Parse with EZTools",
-        "description": "Triage collection then run !EZParser modules on output.",
-        "command": "kape.exe --tsource C: --tdest C:\\kape_out --target !SANS_Triage --mdest C:\\kape_out --module !EZParser"
+        "description": "Run triage collection then execute !EZParser modules on the collected artifacts.",
+        "command": "kape.exe --tsource C: --tdest C:\\kape_out --target !SANS_Triage --mdest C:\\kape_parsed --module !EZParser"
+      },
+      {
+        "id": "kape-focused",
+        "title": "Fast Targeted Pull (Logs + Hives + $J)",
+        "description": "Quick pull of event logs, registry hives, and USN journal when full triage is too heavy.",
+        "command": "kape.exe --tsource C: --tdest C:\\kape_out --target EventLogs,RegistryHives,$J"
       },
       {
         "id": "kape-target-list",
@@ -40,182 +52,443 @@
     "commands": [
       {
         "id": "velo-pslist",
-        "title": "Running Processes",
-        "description": "List processes on an endpoint via VQL.",
-        "command": "SELECT Pid, Name, CommandLine, Username, Exe FROM pslist()"
+        "title": "Running Processes (VQL)",
+        "description": "List active processes with command lines and executable paths.",
+        "command": "SELECT Pid, Ppid, Name, CommandLine, Username, Exe FROM pslist()"
       },
       {
         "id": "velo-netstat",
-        "title": "Network Connections",
-        "description": "Active connections and listening ports.",
-        "command": "SELECT Pid, Name, Laddr, Raddr, Status FROM netstat()"
+        "title": "Network Connections (VQL)",
+        "description": "Active sockets, listening ports, and owning processes.",
+        "command": "SELECT Pid, Name, Laddr, Lport, Raddr, Rport, Status FROM netstat()"
       },
       {
         "id": "velo-authenticode",
-        "title": "Unsigned Binary Check",
-        "description": "Find executables missing valid Authenticode signatures.",
-        "command": "SELECT FullPath, Authenticode FROM Authenticode().WHERE(Authenticode.Trusted != 'trusted')"
+        "title": "Unsigned Binaries in AppData (VQL)",
+        "description": "Find executables under user AppData lacking a trusted Authenticode signature.",
+        "command": "SELECT FullPath, Authenticode.Trusted FROM foreach(row={SELECT FullPath FROM glob(globs='C:/Users/**/AppData/**/*.exe')}, query={SELECT FullPath, authenticode(filename=FullPath) AS Authenticode FROM scope()}) WHERE Authenticode.Trusted != 'trusted'"
       },
       {
         "id": "velo-collect",
-        "title": "Collect Forensic Artifacts",
-        "description": "Run a built-in artifact collection (adjust artifact name as needed).",
-        "command": "SELECT * FROM Artifact.Windows.KapeFiles.Targets()"
+        "title": "Collect KAPE Triage (VQL)",
+        "description": "Run the built-in KapeFiles target artifact collection.",
+        "command": "SELECT * FROM Artifact.Windows.KapeFiles.Targets(KapeTriage='Y')"
+      },
+      {
+        "id": "velo-offline",
+        "title": "Standalone CLI Artifact Collection",
+        "description": "Collect triage locally to a ZIP without a Velociraptor server.",
+        "command": "velociraptor.exe artifacts collect Windows.KapeFiles.Targets --args KapeTriage=Y --output C:\\triage\\HOSTNAME_triage.zip"
       }
     ]
   },
   {
-    "id": "winpmem",
-    "title": "WinPmem",
+    "id": "live-triage",
+    "title": "Windows Live Triage",
     "order": 3,
-    "icon": "fa-memory",
+    "icon": "fa-bolt",
     "commands": [
       {
-        "id": "winpmem-acquire",
-        "title": "Acquire Memory Dump",
-        "description": "Capture physical memory to a raw image file.",
-        "command": "winpmem.exe memory.raw"
+        "id": "sysinternals-autoruns",
+        "title": "Autorunsc - Persistence Sweep",
+        "description": "Dump all autostart entries with hashes and signature verification to CSV.",
+        "command": "autorunsc64.exe -accepteula -a * -c -h -s -v -nobanner > C:\\triage\\autoruns.csv"
       },
       {
-        "id": "winpmem-write-protected",
-        "title": "Acquire (Write-Protected Driver)",
-        "description": "Memory capture using the recommended write-protected acquisition method.",
-        "command": "winpmem_mini_x64.exe memory.raw"
-      }
-    ]
-  },
-  {
-    "id": "volatility",
-    "title": "Volatility 3",
-    "order": 4,
-    "icon": "fa-microchip",
-    "defaultOpen": true,
-    "commands": [
-      {
-        "id": "vol3-info",
-        "title": "System Info",
-        "description": "Identify OS, kernel version, and architecture from the dump.",
-        "command": "vol -f memory.raw windows.info"
+        "id": "sysinternals-sigcheck",
+        "title": "Sigcheck - Unsigned Executables",
+        "description": "Recursively scan user directories for unsigned PE files.",
+        "command": "sigcheck64.exe -accepteula -u -e -s -c -nobanner C:\\Users > C:\\triage\\unsigned.csv"
       },
       {
-        "id": "vol3-pslist",
-        "title": "Process List",
-        "description": "Enumerate running processes at time of capture.",
-        "command": "vol -f memory.raw windows.pslist"
+        "id": "sysinternals-tcpvcon",
+        "title": "TCPVcon - Active Connections",
+        "description": "Snapshot all TCP/UDP connections and owning processes to CSV.",
+        "command": "tcpvcon64.exe -accepteula -a -c -nobanner > C:\\triage\\netconns.csv"
       },
       {
-        "id": "vol3-pstree",
-        "title": "Process Tree",
-        "description": "Parent-child process relationships for spotting anomalies.",
-        "command": "vol -f memory.raw windows.pstree"
+        "id": "sysinternals-procdump",
+        "title": "ProcDump - Full Process Memory",
+        "description": "Dump full memory of a suspicious PID for offline analysis or string extraction.",
+        "command": "procdump64.exe -accepteula -ma <PID> C:\\triage\\proc_<PID>.dmp"
       },
       {
-        "id": "vol3-netscan",
-        "title": "Network Connections",
-        "description": "Active connections and listening ports from memory.",
-        "command": "vol -f memory.raw windows.netscan"
+        "id": "sysinternals-streams",
+        "title": "Streams - Alternate Data Streams",
+        "description": "Inspect NTFS Alternate Data Streams (including Zone.Identifier / MotW).",
+        "command": "streams64.exe -accepteula -s C:\\Users\\<user>\\Downloads"
       },
       {
-        "id": "vol3-malfind",
-        "title": "Injected Code (malfind)",
-        "description": "Find suspicious memory regions and injected code.",
-        "command": "vol -f memory.raw windows.malfind"
+        "id": "ps-procs",
+        "title": "PowerShell - Processes & Command Lines",
+        "description": "Built-in live process snapshot with PPID, command line, and path.",
+        "command": "Get-CimInstance Win32_Process | Select-Object CreationDate,ProcessId,ParentProcessId,Name,ExecutablePath,CommandLine | Export-Csv C:\\triage\\processes.csv -NoTypeInformation"
       },
       {
-        "id": "vol3-cmdline",
-        "title": "Process Command Lines",
-        "description": "Recover command-line arguments for processes.",
-        "command": "vol -f memory.raw windows.cmdline"
-      }
-    ]
-  },
-  {
-    "id": "memprocfs",
-    "title": "MemProcFS",
-    "order": 5,
-    "icon": "fa-folder-tree",
-    "commands": [
-      {
-        "id": "memprocfs-mount",
-        "title": "Mount Memory Image",
-        "description": "Mount a memory dump as a virtual filesystem for browsing.",
-        "command": "memprocfs.exe -device memory.raw -forensic 1"
-      },
-      {
-        "id": "memprocfs-mount-m",
-        "title": "Mount to Drive Letter",
-        "description": "Mount memory image to M: for Explorer and tool access.",
-        "command": "memprocfs.exe -mount m -device memory.raw -forensic 1"
-      },
-      {
-        "id": "memprocfs-volatility",
-        "title": "Run Volatility Plugin via MemProcFS",
-        "description": "Execute a Volatility plugin through the MemProcFS API.",
-        "command": "memprocfs.exe -device memory.raw -forensic 1 -pythonexec \"vol windows.pslist\""
+        "id": "ps-hash",
+        "title": "PowerShell - SHA256 File Hash",
+        "description": "Compute SHA256 hash of a suspect file or evidence container.",
+        "command": "Get-FileHash -Algorithm SHA256 C:\\path\\to\\suspect.exe"
       }
     ]
   },
   {
     "id": "eztools",
     "title": "EZTools",
-    "order": 6,
+    "order": 4,
     "icon": "fa-wrench",
+    "defaultOpen": true,
     "commands": [
       {
         "id": "evtxecmd",
         "title": "EvtxECmd - Parse EVTX",
-        "description": "Parse Windows event logs to CSV for timeline review.",
+        "description": "Parse Windows event logs to CSV for Timeline Explorer review.",
         "command": "EvtxECmd.exe -d C:\\kape_out\\C\\Windows\\System32\\winevt\\Logs --csv C:\\parsed\\evtx\\"
       },
       {
         "id": "pecmd",
         "title": "PECmd - Parse Prefetch",
-        "description": "Parse Prefetch files for program execution evidence.",
+        "description": "Parse Prefetch files for program execution counts, timestamps, and loaded files.",
         "command": "PECmd.exe -d C:\\kape_out\\C\\Windows\\Prefetch --csv C:\\parsed\\prefetch\\"
       },
       {
         "id": "mftecmd",
         "title": "MFTECmd - Parse $MFT",
-        "description": "Parse the Master File Table for filesystem timeline.",
+        "description": "Parse the Master File Table ($SI and $FN timestamps) for filesystem timeline.",
         "command": "MFTECmd.exe -f C:\\kape_out\\C\\$MFT --csv C:\\parsed\\mft\\"
       },
       {
+        "id": "mftecmd-usn",
+        "title": "MFTECmd - Parse $UsnJrnl ($J)",
+        "description": "Parse the NTFS change journal paired with $MFT to resolve full file paths.",
+        "command": "MFTECmd.exe -f C:\\kape_out\\C\\$Extend\\$J -m C:\\kape_out\\C\\$MFT --csv C:\\parsed\\usn\\"
+      },
+      {
         "id": "amcache",
-        "title": "AmcacheParser",
-        "description": "Parse Amcache for program execution artifacts.",
-        "command": "AmcacheParser.exe -f C:\\kape_out\\C\\Windows\\AppCompat\\Programs\\Amcache.hve --csv C:\\parsed\\amcache\\"
+        "title": "AmcacheParser - Parse Amcache.hve",
+        "description": "Parse Amcache for program execution, SHA1 hashes, and unassociated entries (-i).",
+        "command": "AmcacheParser.exe -f C:\\kape_out\\C\\Windows\\AppCompat\\Programs\\Amcache.hve -i --csv C:\\parsed\\amcache\\"
       },
       {
         "id": "appcompatcache",
-        "title": "AppCompatCacheParser",
-        "description": "Parse ShimCache for execution history.",
-        "command": "AppCompatCacheParser.exe -f C:\\kape_out\\C\\Windows\\AppCompat\\Programs\\AppCompatCache --csv C:\\parsed\\shimcache\\"
+        "title": "AppCompatCacheParser - Parse ShimCache",
+        "description": "Parse ShimCache from the SYSTEM registry hive for binary presence/execution.",
+        "command": "AppCompatCacheParser.exe -f C:\\kape_out\\C\\Windows\\System32\\config\\SYSTEM --csv C:\\parsed\\shimcache\\"
+      },
+      {
+        "id": "recmd",
+        "title": "RECmd - Batch Registry Triage",
+        "description": "Run Kroll batch file across collected hives (Run keys, Services, USB, BAM, UserAssist).",
+        "command": "RECmd.exe -d C:\\kape_out\\C --bn BatchExamples\\Kroll_Batch.reb --nl false --csv C:\\parsed\\registry\\"
+      },
+      {
+        "id": "lecmd",
+        "title": "LECmd - Parse LNK Shortcuts",
+        "description": "Parse Windows shortcut files for target paths, timestamps, and volume serials.",
+        "command": "LECmd.exe -d C:\\kape_out\\C\\Users --csv C:\\parsed\\lnk\\"
+      },
+      {
+        "id": "jlecmd",
+        "title": "JLECmd - Parse Jump Lists",
+        "description": "Parse Automatic and Custom Destinations for recent file/app interaction.",
+        "command": "JLECmd.exe -d C:\\kape_out\\C\\Users --csv C:\\parsed\\jumplists\\"
+      },
+      {
+        "id": "sbecmd",
+        "title": "SBECmd - Parse ShellBags",
+        "description": "Parse UsrClass.dat and NTUSER.DAT for browsed folders (even deleted/removable).",
+        "command": "SBECmd.exe -d C:\\kape_out\\C\\Users --csv C:\\parsed\\shellbags\\"
+      },
+      {
+        "id": "rbcmd",
+        "title": "RBCmd - Parse $Recycle.Bin",
+        "description": "Recover original paths and deletion timestamps from $I metadata files.",
+        "command": "RBCmd.exe -d C:\\kape_out\\C\\$Recycle.Bin --csv C:\\parsed\\recyclebin\\"
+      },
+      {
+        "id": "srumecmd",
+        "title": "SrumECmd - Parse SRUM Database",
+        "description": "Extract app execution and network bytes sent/received per user from SRUDB.dat.",
+        "command": "SrumECmd.exe -f C:\\kape_out\\C\\Windows\\System32\\sru\\SRUDB.dat -r C:\\kape_out\\C\\Windows\\System32\\config\\SOFTWARE --csv C:\\parsed\\srum\\"
+      }
+    ]
+  },
+  {
+    "id": "evtx-triage",
+    "title": "Chainsaw & Hayabusa",
+    "order": 5,
+    "icon": "fa-magnifying-glass-chart",
+    "commands": [
+      {
+        "id": "chainsaw-hunt",
+        "title": "Chainsaw - Sigma Hunt on EVTX",
+        "description": "Run Sigma + built-in Chainsaw detection rules across collected EVTX logs.",
+        "command": "chainsaw hunt C:\\kape_out\\C\\Windows\\System32\\winevt\\Logs\\ -s sigma/rules/ --mapping mappings/sigma-event-logs-all.yml -r rules/ --csv --output C:\\parsed\\chainsaw\\"
+      },
+      {
+        "id": "chainsaw-search-eid",
+        "title": "Chainsaw - Filter by Event ID",
+        "description": "Fast search for a specific Event ID (e.g., 4624 logons or 7045 services).",
+        "command": "chainsaw search -t 'Event.System.EventID: =7045' C:\\kape_out\\C\\Windows\\System32\\winevt\\Logs\\System.evtx"
+      },
+      {
+        "id": "hayabusa-timeline",
+        "title": "Hayabusa - Alert CSV Timeline",
+        "description": "Generate a Sigma-enriched alert timeline from EVTX in seconds.",
+        "command": "hayabusa csv-timeline -d C:\\kape_out\\C\\Windows\\System32\\winevt\\Logs\\ -o C:\\parsed\\hayabusa.csv -p standard"
+      },
+      {
+        "id": "hayabusa-metrics",
+        "title": "Hayabusa - Event ID Metrics",
+        "description": "Summarize Event ID counts and time coverage across a folder of logs.",
+        "command": "hayabusa eid-metrics -d C:\\kape_out\\C\\Windows\\System32\\winevt\\Logs\\"
+      }
+    ]
+  },
+  {
+    "id": "plaso-tsk",
+    "title": "Plaso & Sleuth Kit",
+    "order": 6,
+    "icon": "fa-clock-rotate-left",
+    "commands": [
+      {
+        "id": "plaso-l2t",
+        "title": "log2timeline - Build Super Timeline",
+        "description": "Extract timestamps from disk image or triage folder into a Plaso storage file.",
+        "command": "log2timeline.py --storage-file case.plaso /cases/evidence.E01"
+      },
+      {
+        "id": "plaso-psort",
+        "title": "psort - Time-Sliced CSV Export",
+        "description": "Filter a Plaso file to a specific incident window and export as l2tcsv.",
+        "command": "psort.py -o l2tcsv -w timeline.csv case.plaso \"date > '2026-01-01 00:00:00' AND date < '2026-01-15 23:59:59'\""
+      },
+      {
+        "id": "tsk-mmls",
+        "title": "mmls - List Partition Offsets",
+        "description": "Find partition start sector offset before running fls or icat on a raw image.",
+        "command": "mmls /cases/disk.raw"
+      },
+      {
+        "id": "tsk-fls-mactime",
+        "title": "fls + mactime - Filesystem Timeline",
+        "description": "Generate a MACB bodyfile from a partition and convert it to a CSV timeline.",
+        "command": "fls -r -m C:/ -o <offset> /cases/disk.raw > bodyfile.txt && mactime -b bodyfile.txt -d > fs_timeline.csv"
+      },
+      {
+        "id": "tsk-icat",
+        "title": "icat - Extract File by Inode",
+        "description": "Carve a file (including deleted files) from an image by its MFT/inode number.",
+        "command": "icat -o <offset> /cases/disk.raw <inode> > extracted.bin"
+      }
+    ]
+  },
+  {
+    "id": "winpmem",
+    "title": "Memory & VSS Acquisition",
+    "order": 7,
+    "icon": "fa-memory",
+    "commands": [
+      {
+        "id": "winpmem-acquire",
+        "title": "WinPmem - Acquire Raw RAM",
+        "description": "Capture Windows physical memory to a raw image file.",
+        "command": "winpmem.exe memory.raw"
+      },
+      {
+        "id": "winpmem-write-protected",
+        "title": "WinPmem Mini (x64)",
+        "description": "Lightweight x64 memory capture using the signed write-protected driver.",
+        "command": "winpmem_mini_x64.exe memory.raw"
+      },
+      {
+        "id": "avml-linux",
+        "title": "AVML - Linux Memory Acquisition",
+        "description": "Acquire volatile Linux memory in LiME format without compiling a kernel module.",
+        "command": "sudo ./avml --compress /mnt/usb/memory.lime"
+      },
+      {
+        "id": "vss-list-mount",
+        "title": "Volume Shadow Copies - List & Mount",
+        "description": "List available shadow copies and mount one read-only to inspect prior file states.",
+        "command": "vssadmin list shadows && mklink /d C:\\vss1 \\\\?\\GLOBALROOT\\Device\\HarddiskVolumeShadowCopy1\\"
+      }
+    ]
+  },
+  {
+    "id": "volatility",
+    "title": "Volatility 3",
+    "order": 8,
+    "icon": "fa-microchip",
+    "defaultOpen": true,
+    "commands": [
+      {
+        "id": "vol3-info",
+        "title": "System Info",
+        "description": "Identify OS build, kernel version, and architecture from the dump.",
+        "command": "vol -f memory.raw windows.info"
+      },
+      {
+        "id": "vol3-pslist",
+        "title": "Process List (pslist)",
+        "description": "Walk active EPROCESS list for running processes at capture time.",
+        "command": "vol -f memory.raw windows.pslist"
+      },
+      {
+        "id": "vol3-psscan",
+        "title": "Process Scan (psscan)",
+        "description": "Pool-tag scan to uncover terminated or unlinked (hidden) processes.",
+        "command": "vol -f memory.raw windows.psscan"
+      },
+      {
+        "id": "vol3-pstree",
+        "title": "Process Tree (pstree)",
+        "description": "Parent-child hierarchy for spotting rogue process chains.",
+        "command": "vol -f memory.raw windows.pstree"
+      },
+      {
+        "id": "vol3-cmdline",
+        "title": "Process Command Lines",
+        "description": "Recover process arguments and execution strings from PEB.",
+        "command": "vol -f memory.raw windows.cmdline"
+      },
+      {
+        "id": "vol3-netscan",
+        "title": "Network Connections (netscan)",
+        "description": "Active sockets, closed connections, and listening ports from memory.",
+        "command": "vol -f memory.raw windows.netscan"
+      },
+      {
+        "id": "vol3-malfind",
+        "title": "Injected Code (malfind + dump)",
+        "description": "Find RWX/private executable memory regions and dump injected payloads.",
+        "command": "vol -f memory.raw -o ./dump windows.malfind --dump"
+      },
+      {
+        "id": "vol3-dlllist",
+        "title": "Loaded DLLs (dlllist)",
+        "description": "List modules loaded into a specific PID to spot DLL sideloading or injection.",
+        "command": "vol -f memory.raw windows.dlllist --pid <PID>"
+      },
+      {
+        "id": "vol3-filescan-dump",
+        "title": "Find & Dump Cached Files",
+        "description": "Locate FILE_OBJECT addresses in RAM then carve the file by virtual address.",
+        "command": "vol -f memory.raw windows.filescan | grep -i \"suspect\" && vol -f memory.raw -o ./dump windows.dumpfiles --virtaddr <ADDR>"
+      },
+      {
+        "id": "vol3-svcscan",
+        "title": "Windows Services (svcscan)",
+        "description": "Enumerate services and binary paths in memory to spot service persistence.",
+        "command": "vol -f memory.raw windows.svcscan"
+      },
+      {
+        "id": "vol3-printkey",
+        "title": "Registry Key Query (printkey)",
+        "description": "Inspect persistence keys (e.g., Run) directly from in-memory registry hives.",
+        "command": "vol -f memory.raw windows.registry.printkey --key \"Software\\Microsoft\\Windows\\CurrentVersion\\Run\""
+      }
+    ]
+  },
+  {
+    "id": "memprocfs",
+    "title": "MemProcFS",
+    "order": 9,
+    "icon": "fa-folder-tree",
+    "commands": [
+      {
+        "id": "memprocfs-mount",
+        "title": "Mount Memory Image (Forensic Mode)",
+        "description": "Mount a memory dump as a virtual filesystem and run automated forensic scans.",
+        "command": "memprocfs.exe -device memory.raw -forensic 1"
+      },
+      {
+        "id": "memprocfs-mount-m",
+        "title": "Mount to Drive Letter M:",
+        "description": "Mount memory image to M: for Explorer, timeline, and tool access.",
+        "command": "memprocfs.exe -mount m -device memory.raw -forensic 1"
+      },
+      {
+        "id": "memprocfs-findevil",
+        "title": "Inspect FindEvil & Auto-Timelines",
+        "description": "Check MemProcFS automated injection/anomaly report and unified memory timeline.",
+        "command": "type M:\\forensic\\findevil\\findevil.txt && dir M:\\forensic\\timeline\\"
+      },
+      {
+        "id": "memprocfs-volatility",
+        "title": "Run Volatility Plugin via MemProcFS",
+        "description": "Execute a Volatility plugin through the MemProcFS Python API.",
+        "command": "memprocfs.exe -device memory.raw -forensic 1 -pythonexec \"vol windows.pslist\""
       }
     ]
   },
   {
     "id": "dd",
-    "title": "dd",
-    "order": 7,
+    "title": "Disk Imaging (dd / EWF)",
+    "order": 10,
     "icon": "fa-hard-drive",
     "commands": [
       {
         "id": "dd-acquire",
-        "title": "Create Disk Image",
-        "description": "Bit-for-bit copy of a source device to an image file.",
+        "title": "dd - Create Raw Disk Image",
+        "description": "Bit-for-bit copy of a source device to a raw image file.",
         "command": "sudo dd if=/dev/sdb of=/cases/disk.img bs=64k conv=noerror,sync status=progress"
       },
       {
         "id": "dd-hash",
-        "title": "Image + SHA256 Hash",
-        "description": "Create image and write SHA256 hash for chain of custody.",
+        "title": "dd - Image + SHA256 Hash",
+        "description": "Create raw image and compute SHA256 hash inline for chain of custody.",
         "command": "sudo dd if=/dev/sdb bs=64k conv=noerror,sync status=progress | tee /cases/disk.img | sha256sum | tee /cases/disk.img.sha256"
       },
       {
         "id": "dd-verify",
         "title": "Verify Image Hash",
-        "description": "Confirm image integrity against a saved hash.",
+        "description": "Confirm evidence integrity against the acquisition SHA256 hash.",
         "command": "sha256sum /cases/disk.img && cat /cases/disk.img.sha256"
+      },
+      {
+        "id": "ewfacquire",
+        "title": "ewfacquire - Compressed E01 Image",
+        "description": "Acquire a compressed Expert Witness (E01) image with embedded SHA256 metadata.",
+        "command": "sudo ewfacquire /dev/sdb -t /cases/evidence -c fast -f encase6 -d sha256"
+      }
+    ]
+  },
+  {
+    "id": "linux-net",
+    "title": "Linux, Browser & PCAP",
+    "order": 11,
+    "icon": "fa-network-wired",
+    "commands": [
+      {
+        "id": "uac-triage",
+        "title": "UAC - Linux IR Triage Collection",
+        "description": "Collect Linux volatile state, logs, persistence, and artifacts using Unix-like Artifacts Collector.",
+        "command": "sudo ./uac -p ir_triage /tmp/uac_out"
+      },
+      {
+        "id": "hindsight-chrome",
+        "title": "Hindsight - Parse Chrome / Edge Profile",
+        "description": "Parse Chromium history, downloads, cache, and cookies into XLSX/SQLite.",
+        "command": "hindsight.py -i \"C:\\kape_out\\C\\Users\\<user>\\AppData\\Local\\Google\\Chrome\\User Data\\Default\" -o C:\\parsed\\chrome"
+      },
+      {
+        "id": "tshark-dns",
+        "title": "tshark - Extract DNS Queries",
+        "description": "List DNS requests with UTC timestamps and source IPs from a PCAP.",
+        "command": "tshark -r capture.pcap -Y \"dns.flags.response == 0\" -T fields -e frame.time_utc -e ip.src -e dns.qry.name"
+      },
+      {
+        "id": "tshark-sni-http",
+        "title": "tshark - Extract TLS SNI & HTTP Hosts",
+        "description": "Surface contacted domains across HTTPS (SNI) and cleartext HTTP traffic.",
+        "command": "tshark -r capture.pcap -Y \"tls.handshake.extensions_server_name || http.host\" -T fields -e frame.time_utc -e ip.src -e ip.dst -e tls.handshake.extensions_server_name -e http.host"
+      },
+      {
+        "id": "tshark-export-http",
+        "title": "tshark - Export HTTP Objects",
+        "description": "Carve downloaded payloads and web files directly from a PCAP.",
+        "command": "tshark -r capture.pcap --export-objects http,./exported_http"
       }
     ]
   }
