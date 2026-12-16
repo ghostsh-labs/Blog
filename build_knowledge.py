@@ -10,6 +10,7 @@ BASE = Path(__file__).parent
 KNOWLEDGE_DIR = BASE / "knowledge"
 OUTPUT = BASE / "js" / "knowledge-data.js"
 WORDS_PER_MINUTE = 200
+CATEGORIES = ("CTI", "Bookmarks", "DFIR", "Malware Analysis", "Detection Engineering", "Miscellaneous")
 
 FRONTMATTER_RE = re.compile(r"^---\s*\n(.*?)\n---\s*\n", re.DOTALL)
 WIKI_IMAGE_RE = re.compile(r"!\[\[([^\]]+)\]\]")
@@ -76,14 +77,23 @@ def load_entry(path: Path) -> dict:
     meta, body = parse_frontmatter(raw)
     body = preprocess_obsidian(body)
 
+    category = meta.get("category", "")
+    if category not in CATEGORIES:
+        category = "Miscellaneous"
+    tags = meta.get("tags", [])
+    if isinstance(tags, str):
+        tags = [tags] if tags else []
+
     entry = {
         "id": meta.get("id", slug_from_filename(path)),
         "title": meta.get("title", infer_title(body)),
         "summary": meta.get("summary", ""),
-        "category": meta.get("category", "Notes"),
+        "category": category,
+        "sample": meta.get("sample") == "true",
+        "pinned": meta.get("pinned", "").lower() == "true",
         "date": meta.get("date", ""),
         "readTime": meta.get("readTime", estimate_read_time(body)),
-        "tags": meta.get("tags", []),
+        "tags": tags,
         "content": md_to_html(body),
     }
 
@@ -102,7 +112,8 @@ def main() -> None:
     entries = [load_entry(path) for path in files]
     entries.sort(key=lambda item: item.get("date", ""), reverse=True)
 
-    content = "window.GHOST_KNOWLEDGE = " + json.dumps(entries, indent=2, ensure_ascii=False) + ";\n"
+    content = "window.FIELD_CATEGORIES = " + json.dumps(CATEGORIES) + ";\n"
+    content += "window.GHOST_KNOWLEDGE = " + json.dumps(entries, indent=2, ensure_ascii=False) + ";\n"
     OUTPUT.write_text(content, encoding="utf-8")
     print(f"Built {OUTPUT.name} with {len(entries)} note(s)")
 

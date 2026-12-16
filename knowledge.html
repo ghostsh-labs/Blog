@@ -3,13 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ghostinthe.sh - Knowledge</title>
-    <meta name="description" content="How I do things - methodology, workflow, and tooling notes">
+    <title>ghostinthe.sh - Field Notes</title>
+    <meta name="description" content="CTI bookmarks, investigation tips, and things worth remembering">
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2712%27 fill=%27%23050508%27/%3E%3Cpath d=%27M32 10c-10 0-16 8-16 18v26l5-4 5 4 6-4 6 4 5-4 5 4V28c0-10-6-18-16-18z%27 fill=%27%2300d4ff%27/%3E%3Ccircle cx=%2725%27 cy=%2729%27 r=%273.5%27 fill=%27%23050508%27/%3E%3Ccircle cx=%2739%27 cy=%2729%27 r=%273.5%27 fill=%27%23050508%27/%3E%3C/svg%3E">
     <meta name="robots" content="noindex">
     <meta name="theme-color" content="#050508">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/ghost.css?v=3c2efc78">
+    <link rel="stylesheet" href="css/ghost.css?v=a9bbfc1a">
 </head>
 <body>
     <div class="cyber-grid"></div>
@@ -28,6 +28,7 @@
         <div class="nav-links">
             <a href="index.html">Home</a>
             <a href="writeups.html">Writeups</a>
+            <a href="knowledge.html" class="active">Field Notes</a>
             <a href="toolkit.html">Toolkit</a>
             <a href="artifacts.html">Artifacts</a>
             <a href="about.html">About</a>
@@ -36,21 +37,27 @@
 
     <main class="container">
         <section class="search-container">
-            <h1>KNOWLEDGE</h1>
-            <p class="subtitle">how I do things - methodology, workflow &amp; tooling notes</p>
+            <h1>FIELD NOTES</h1>
+            <p class="subtitle">CTI bookmarks, investigation tips, and things worth remembering</p>
 
             <input
                 type="text"
                 id="search-input"
                 class="search-input"
                 placeholder="Search notes..."
-                aria-label="Search knowledge notes"
+                aria-label="Search field notes"
                 style="max-width: 700px; width: 100%;"
             >
         </section>
 
         <div id="knowledge-list-view">
-            <div class="tag-filters" id="tag-filters"></div>
+            <section class="pinned-notes" aria-labelledby="pinned-heading" hidden>
+                <h2 id="pinned-heading"><i class="fas fa-thumbtack" aria-hidden="true"></i> Pinned</h2>
+                <ul></ul>
+            </section>
+            <div class="tag-filters" id="category-filters" role="group" aria-label="Filter by category"></div>
+            <div class="tag-filters" id="tag-filters" role="group" aria-label="Filter by tag"></div>
+            <div id="no-knowledge" role="status"></div>
             <div class="writeups-grid" id="knowledge-grid"></div>
         </div>
 
@@ -59,7 +66,7 @@
 
     <footer>
         <p class="footer-text">
-            <span>ghostinthe.sh</span> - knowledge &amp; field notes
+            <span>ghostinthe.sh</span> - field notes
         </p>
     </footer>
 
@@ -67,7 +74,7 @@
         <i class="fas fa-chevron-up"></i>
     </button>
 
-    <script src="js/knowledge-data.js?v=1"></script>
+    <script src="js/knowledge-data.js?v=2"></script>
     <script src="js/ghost-common.js"></script>
     <script src="js/knowledge.js"></script>
 </body>

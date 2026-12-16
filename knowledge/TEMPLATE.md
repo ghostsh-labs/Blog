@@ -29,14 +29,19 @@ Rules:
 id: short-kebab-slug
 title: "Note Title"
 summary: "One sentence - what this note covers and when you'd reach for it."
-category: Methodology
+category: DFIR
+pinned: false
 date: 2026-09-15
 tags: [triage, powershell]
 ---
 ```
 
-`category` is free-form - use whatever groups your notes sensibly
-(Methodology, Tooling, Workflow, OpSec, Analysis, ...).
+Choose one category from CTI, Bookmarks, DFIR, Malware Analysis,
+Detection Engineering, or Miscellaneous. Missing or unknown categories
+appear under Miscellaneous. Tags are optional and can span topics.
+
+Set `pinned: true` to add a shortcut above the filters for everyone.
+Remove the line or set it to false to unpin. Newest pins appear first by note date.
 
 # Section skeleton
 

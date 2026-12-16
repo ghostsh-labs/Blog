@@ -2482,3 +2482,61 @@ body.reading .search-container {
     .hero-ghost-reticle,
     .hero-ghost-shadow { animation: none; }
 }
+
+.pinned-notes {
+    margin-bottom: 1.5rem;
+    padding-left: 1rem;
+    border-left: 2px solid var(--primary-dim);
+}
+
+.pinned-notes h2 {
+    color: var(--primary);
+    font: 600 0.8rem var(--font-mono);
+    margin-bottom: 0.3rem;
+}
+
+.pinned-notes ul {
+    list-style: none;
+}
+
+.pinned-notes a {
+    display: inline-block;
+    padding: 0.3rem 0;
+    font: 500 0.95rem/1.45 var(--font-body);
+    color: var(--light);
+    text-decoration: underline;
+    text-decoration-color: var(--card-border);
+    text-underline-offset: 0.24em;
+    overflow-wrap: anywhere;
+}
+
+.pinned-notes a:hover,
+.pinned-notes a:focus-visible {
+    color: var(--accent);
+    text-decoration-color: currentColor;
+}
+
+#category-filters {
+    margin-bottom: 0.75rem;
+}
+
+#category-filters .filter-tag {
+    padding: 0.55rem 0.85rem;
+    font-weight: 600;
+}
+
+#knowledge-list-view #tag-filters .filter-tag {
+    background: transparent;
+    border-color: transparent;
+    padding: 0.3rem 0.45rem;
+}
+
+#knowledge-list-view #tag-filters .active {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
+#knowledge-detail-view {
+    max-width: 760px;
+    margin: auto;
+}
