@@ -12,7 +12,7 @@
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2712%27 fill=%27%23050508%27/%3E%3Cpath d=%27M32 10c-10 0-16 8-16 18v26l5-4 5 4 6-4 6 4 5-4 5 4V28c0-10-6-18-16-18z%27 fill=%27%2300d4ff%27/%3E%3Ccircle cx=%2725%27 cy=%2729%27 r=%273.5%27 fill=%27%23050508%27/%3E%3Ccircle cx=%2739%27 cy=%2729%27 r=%273.5%27 fill=%27%23050508%27/%3E%3C/svg%3E">
     <meta name="theme-color" content="#050508">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/ghost.css?v=a9bbfc1a">
+    <link rel="stylesheet" href="css/ghost.css?v=a80a471c">
 </head>
 <body>
     <div class="cyber-grid"></div>
@@ -49,6 +49,7 @@
         <div class="nav-links">
             <a href="index.html" class="active">Home</a>
             <a href="writeups.html">Writeups</a>
+            <a href="index.html#projects">Projects</a>
             <a href="knowledge.html">Field Notes</a>
             <a href="toolkit.html">Toolkit</a>
             <a href="artifacts.html">Artifacts</a>
@@ -120,6 +121,36 @@
             </div>
         </section>
 
+        <section id="projects" class="blog-section" aria-labelledby="projects-title">
+            <div class="section-header">
+                <h2 id="projects-title"><i class="fas fa-code-branch" aria-hidden="true"></i> Projects</h2>
+                <a href="https://github.com/ghostsh-labs?tab=repositories" class="view-all">All repositories &#8599;</a>
+            </div>
+            <article class="project-feature">
+                <div>
+                    <h3>GhostRecon <span class="project-progress">Work in progress</span></h3>
+                    <p>I’m building GhostRecon to help security teams see what their organization exposes publicly. It brings together open-source intelligence and AI-assisted review to flag potential credential leaks.</p>
+                    <a class="hero-btn" href="https://github.com/ghostsh-labs/GhostRecon"><i class="fab fa-github" aria-hidden="true"></i> View on GitHub &#8599;</a>
+                </div>
+                <dl class="project-specs">
+                    <div><dt>Focus</dt><dd>Exposure monitoring</dd></div>
+                    <div><dt>CLI</dt><dd>Python</dd></div>
+                    <div><dt>Dashboard</dt><dd>Go · Local browser</dd></div>
+                </dl>
+            </article>
+            <article class="project-feature">
+                <div>
+                    <h3>GHOST-IR</h3>
+                    <p>An offline incident response workspace I built to keep a case in one place. Map affected hosts, piece together the timeline, and export the case for handoff. Everything runs in your browser.</p>
+                    <a class="hero-btn" href="https://github.com/ghostsh-labs/GHOST-IR"><i class="fab fa-github" aria-hidden="true"></i> View on GitHub &#8599;</a>
+                </div>
+                <a class="project-shot" href="ghost-ir-demo.png" aria-label="Open full-size screenshot of the GHOST-IR demo case">
+                    <img src="ghost-ir-demo.png" width="1360" height="760" alt="GHOST-IR live map showing connections between hosts in a synthetic case">
+                    <span>Demo case &#8599;</span>
+                </a>
+            </article>
+        </section>
+
         <section class="blog-section">
             <div class="section-header">
                 <h2><i class="fas fa-rss"></i> Latest Writeups</h2>
@@ -129,10 +160,10 @@
         </section>
 
         <section class="quick-links">
-            <a href="about.html#projects" class="quick-link-card">
-                <i class="fas fa-code-branch"></i>
-                <h3>Projects</h3>
-                <p>GHOST-IR, an offline-first incident response workspace, and other open-source work.</p>
+            <a href="knowledge.html" class="quick-link-card">
+                <i class="fas fa-thumbtack"></i>
+                <h3>Field Notes</h3>
+                <p>CTI bookmarks, investigation tips, and short notes from the field.</p>
             </a>
             <a href="toolkit.html" class="quick-link-card">
                 <i class="fas fa-terminal"></i>
