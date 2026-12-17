@@ -1038,64 +1038,9 @@ window.GHOST_DATA = {
       ]
     },
     {
-      "id": "ir-best-practices",
-      "title": "IR Best Practices & Golden Rules",
-      "order": 2,
-      "icon": "fa-circle-check",
-      "defaultOpen": true,
-      "summary": "Operational habits that prevent tipping off attackers, destroying volatile evidence, or losing track of scope during live IR.",
-      "columns": [
-        "Area",
-        "Best Practice",
-        "Why It Matters"
-      ],
-      "rows": [
-        [
-          "Scoping",
-          "Scope before containing",
-          "Whack-a-mole isolation or single password resets tip off attackers and can trigger early ransomware or cleanup."
-        ],
-        [
-          "Comms & OPSEC",
-          "Out-of-band comms; hash-lookup only on VT",
-          "Never discuss IR on compromised Teams/email or upload sensitive internal files/binaries to public sandboxes."
-        ],
-        [
-          "Volatile Evidence",
-          "Isolate \u2014 never reboot or power off",
-          "Rebooting destroys RAM, sockets, unlinked processes, and BitLocker keys. Use EDR containment or VLAN isolation."
-        ],
-        [
-          "Identity Hygiene",
-          "Disable (never delete) + revoke sessions",
-          "Deleting accounts breaks SID attribution. Resetting passwords alone leaves active refresh tokens, MFA, OAuth apps, and inbox rules alive."
-        ],
-        [
-          "Time & Logging",
-          "UTC everything + running action log",
-          "Normalize every note and tool export to UTC. Log timestamp, host, exact command, and result for handoffs and legal review."
-        ],
-        [
-          "Evidence Handling",
-          "Hash on acquisition, analyze copies",
-          "SHA-256 on capture and before analysis. Triage fast (KAPE --vhdx / Velociraptor + RAM); full-image selectively."
-        ],
-        [
-          "Analysis",
-          "Anchor pivot time + corroborate artifacts",
-          "Inspect +/-30-60 min around a confirmed pivot event. Cross-check $SI vs $FN/$J, Prefetch vs Amcache/BAM, and host vs off-box logs."
-        ],
-        [
-          "Reporting",
-          "Label Confirmed / Inferred / Open",
-          "Keep exec summary (impact, scope, status) separate from technical timeline/IOCs. Stick to observable facts \u2014 no speculation."
-        ]
-      ]
-    },
-    {
       "id": "windows-event-ids",
       "title": "High-Value Windows Event IDs",
-      "order": 3,
+      "order": 2,
       "icon": "fa-scroll",
       "defaultOpen": true,
       "summary": "Most common event IDs across Windows IR engagements. Start here when triaging EVTX with EvtxECmd, Chainsaw, or Hayabusa.",
@@ -1207,7 +1152,7 @@ window.GHOST_DATA = {
     {
       "id": "logon-types",
       "title": "Windows Logon Types (4624 / 4625)",
-      "order": 4,
+      "order": 3,
       "icon": "fa-right-to-bracket",
       "defaultOpen": true,
       "summary": "Always check the LogonType field on 4624/4625 events \u2014 it separates physical console use from SMB, RDP, and credential abuse.",
@@ -1277,7 +1222,7 @@ window.GHOST_DATA = {
     {
       "id": "windows-processes",
       "title": "Core Windows Processes (Know Normal)",
-      "order": 5,
+      "order": 4,
       "icon": "fa-microchip",
       "defaultOpen": false,
       "summary": "SANS FOR508 / GCFA baseline for spotting masquerading, rogue parents, or injected processes in Volatility, EDR, and live triage.",
@@ -1371,7 +1316,7 @@ window.GHOST_DATA = {
     {
       "id": "lateral-movement",
       "title": "Lateral Movement Artifact Matrix",
-      "order": 6,
+      "order": 5,
       "icon": "fa-arrows-left-right",
       "defaultOpen": false,
       "summary": "Map how attackers pivot host-to-host by correlating artifacts on BOTH the source pivot box and target victim box.",
@@ -1423,7 +1368,7 @@ window.GHOST_DATA = {
     {
       "id": "ntfs-timestamps",
       "title": "NTFS Timestamps (MACB & Timestomping)",
-      "order": 7,
+      "order": 6,
       "icon": "fa-clock",
       "defaultOpen": false,
       "summary": "File movement changes $STANDARD_INFORMATION ($SI) and $FILE_NAME ($FN) differently. Compare both in MFTECmd output to catch timestomping.",
@@ -1469,7 +1414,7 @@ window.GHOST_DATA = {
     {
       "id": "volatility-triage",
       "title": "Evidence Triage & Order of Volatility",
-      "order": 8,
+      "order": 7,
       "icon": "fa-shield-halved",
       "defaultOpen": false,
       "summary": "RFC 3227 acquisition order plus quick decision rules for live triage vs full dead-box imaging.",
