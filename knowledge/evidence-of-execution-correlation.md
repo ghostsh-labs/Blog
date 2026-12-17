@@ -16,16 +16,16 @@ No single Windows artifact proves every detail of program execution. Knowing wha
 
 ## Method
 
-| Artifact | Proves Execution? | Timestamps | Run Count | User Tied? | Hash / Extra Value | Survives File Delete? |
-|---|---|---|---|---|---|---|
-| **Prefetch (`*.pf`)** | **Yes** | Created (first run) + up to 8 last-run times | **Yes** | No | Loaded DLLs & referenced files/dirs | Yes (until 1024-file cap rolls) |
-| **BAM / DAM (`SYSTEM`)** | **Yes** | Last run time | No | **Yes (SID)** | Full executable path (Win10 1709+) | Yes (resets on reboot for some entries) |
-| **UserAssist (`NTUSER`)** | **Yes (GUI)** | Last run time | **Yes** | **Yes** | Explorer-launched GUI apps (ROT13 names) | Yes |
-| **SRUM (`SRUDB.dat`)** | **Yes** | Hourly bucket timestamps | No | **Yes (SID)** | App CPU time + **network bytes sent/received** | Yes (~30–60 day retention) |
-| **Security `4688` / Sysmon `1`** | **Yes** | Exact process creation time | Countable | **Yes** | **Full command line**, parent PID/process, hash (Sysmon) | Yes (until log rolls/clears) |
-| **Amcache (`Amcache.hve`)** | **Presence / Install** *(often correlates with exec)* | File mod / key last-write / compile time | No | No | **SHA-1 hash**, publisher, version, full path | Yes |
-| **ShimCache (`SYSTEM`)** | **Presence / Seen** *(not guaranteed exec)* | File last-modified time (Win8+) | No | No | Execution order hints; written on shutdown | Yes |
-| **PCA (`PcaAppLaunchDic.txt`)** | **Yes** | Last run time (Win11+) | No | No | Full path of launched executables | Yes |
+| Artifact | Proves Execution? | What You Get | Watch Out |
+|---|---|---|---|
+| **Prefetch (`*.pf`)** | **Yes** | First run, last 8 run times, run count, loaded DLLs/files | No user SID; often off on servers; caps at 1024 files. |
+| **BAM / DAM (`SYSTEM`)** | **Yes** | Last run time, full exe path, **user SID** | Short retention (~1 week; Win10 1709+). |
+| **UserAssist (`NTUSER`)** | **Yes (GUI)** | Last run time, run count, **user SID** | Only Explorer-launched GUI apps; ROT13-encoded names. |
+| **SRUM (`SRUDB.dat`)** | **Yes** | Hourly app usage, **user SID**, **network bytes sent/received** | ~30-day rolling retention; aggregated (not per-run). |
+| **`4688` / Sysmon `1`** | **Yes** | Exact start time, **full command line**, parent process, **user** | Rolls/clears fast; `4688` needs command-line GPO enabled. |
+| **PCA (`PcaAppLaunchDic.txt`)** | **Yes** | Full exe path + last run time (Win11+) | Supplement only; less detail than Prefetch/BAM. |
+| **Amcache (`Amcache.hve`)** | **Presence** *(not guaranteed exec)* | Full path, **SHA-1 hash**, publisher/version | Great for VT lookups when binary is deleted — corroborate execution. |
+| **ShimCache (`SYSTEM`)** | **Presence only** | Full path + file **last-modified** time | **Does NOT prove execution**; flushes to hive at shutdown. |
 
 ### Practical Triage Pairings
 - **Prove a specific user ran a deleted binary**: pair **BAM/UserAssist** (user SID + execution) + **Prefetch** (run count + loaded files) + **Amcache** (SHA-1 hash).

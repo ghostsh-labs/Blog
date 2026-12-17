@@ -16,19 +16,18 @@ Half of timeline analysis is knowing what a timestamp *actually* means and not m
 
 ## Method
 
-### 1. Formats, Epochs & Constants
-- **1601 → 1970 offset**: `11,644,473,600` seconds
-- **1970 → 2001 offset**: `978,307,200` seconds
+### 1. Formats & Epochs
+- Offsets to remember: **1601 → 1970** = `11,644,473,600` sec · **1970 → 2001** = `978,307,200` sec
 
-| Source | Format | Epoch | To Unix Seconds |
+| Source | Stored As | Epoch | Convert to Unix Sec |
 |---|---|---|---|
-| NTFS, Registry, LNK, EVTX | FILETIME (64-bit, 100 ns ticks) | `1601-01-01` UTC | `ft / 10,000,000 - 11,644,473,600` |
-| Unix / Linux / most logs | Seconds (or ms in JS/APIs) | `1970-01-01` UTC | as-is (or `/ 1000` for ms) |
-| Chrome / Edge / WebKit | Microseconds | `1601-01-01` UTC | `us / 1,000,000 - 11,644,473,600` |
-| Firefox (PRTime) | Microseconds | `1970-01-01` UTC | `us / 1,000,000` |
-| macOS / iOS (Cocoa) | Seconds | `2001-01-01` UTC | `s + 978,307,200` |
-| FAT / exFAT | Local (FAT = 2 s mod res; exFAT = 10 ms + UTC-offset byte) | `1980` | n/a |
-| OLE / Excel OADate | Float days | `1899-12-30` | n/a |
+| **Windows (NTFS, Registry, LNK, EVTX)** | FILETIME (100 ns ticks) | `1601-01-01` UTC | `val / 10,000,000 - 11,644,473,600` |
+| **Linux / Unix / APIs** | Seconds *(JS uses ms)* | `1970-01-01` UTC | as-is *(or `/ 1000` for ms)* |
+| **Chrome / Edge (WebKit)** | Microseconds | `1601-01-01` UTC | `val / 1,000,000 - 11,644,473,600` |
+| **Firefox (PRTime)** | Microseconds | `1970-01-01` UTC | `val / 1,000,000` |
+| **macOS / iOS (Cocoa)** | Seconds | `2001-01-01` UTC | `val + 978,307,200` |
+| **FAT / exFAT (USB)** | Local time *(FAT = 2 s mod)* | `1980` | exFAT adds a UTC-offset byte |
+| **Excel / OLE (OADate)** | Float days | `1899-12-30` | n/a |
 
 ### 2. Quick Conversion One-Liners (With Anchor Values)
 Sanity anchors: FILETIME `133500000000000000` = `2024-01-17T21:20:00Z` · Unix `1730000000` = `2024-10-27T03:33:20Z` · WebKit `13400000000000000` = `2025-08-18T14:13:20Z` · Cocoa `750000000` = `2024-10-07T13:20:00Z`.
@@ -59,16 +58,16 @@ D.datetime(2001, 1, 1, tzinfo=D.timezone.utc) + D.timedelta(seconds=750000000)  
 - **Host timezone**: `HKLM\SYSTEM\CurrentControlSet\Control\TimeZoneInformation` → `UTC = local + ActiveTimeBias` (in minutes; positive = west of UTC). Note signed DWORDs may display unsigned (e.g., `4294967236` = `-60` for `DaylightBias`).
 - **Clock skew**: Kerberos tolerates ~5 min skew (`KRB_AP_ERR_SKEW`). To align two hosts, pair a shared event (source `4648` ↔ target `4624`, or EDR ↔ firewall), record the delta, and document the offset. Check Security `4616` for large deliberate time jumps (routine `w32time` syncs are noisy).
 
-### 4. "I Need to Know WHEN..." Quick Lookup
-| Question | Best Sources | Watch Out For |
+### 4. "When Did X Happen?" Quick Lookup
+| Question | Check Here First | Key Caveat |
 |---|---|---|
-| First / last run | Prefetch `.pf` (Born ≈ first, Mod ≈ last + 8 run times), BAM, UserAssist, `4688`/Sysmon `1` | **ShimCache time = file Modified, NOT last run.** |
-| File arrived | `$FN`/`$SI` Born, USN `FILE_CREATE`, `Zone.Identifier`, browser downloads | Copy/extract leaves `Born > Modified` (normal). |
-| File opened / folder browsed | LNK (Born ≈ first open, Mod ≈ last open), Jump Lists, RecentDocs, ShellBags | Needs Explorer/shell interaction. |
-| File deleted | USN `FILE_DELETE`, Recycle Bin `$I` deletion time | **NTFS MFT has no "deleted at" field.** |
-| USB connect / remove | `USBSTOR` Properties `0066` (last connect) / `0067` (last removal), `setupapi.dev.log` | `setupapi.dev.log` is **local time**. |
-| Boot / shutdown | System `6005`/`6006`/`6008`/`1074`, Kernel-Power `41`, Security `4608`/`4609` | Fast Startup hibernates kernel instead of cold boot. |
-| AD account last logon | `lastLogon` (per-DC, not replicated) vs `lastLogonTimestamp` (replicated) | `lastLogonTimestamp` lags **9–14 days** — don't use for exact times. |
+| **First / last run** | Prefetch `.pf` (Born ≈ first, Mod ≈ last + 8 runs), BAM, UserAssist, `4688`/Sysmon `1` | **ShimCache is file Modified, NOT last run.** |
+| **File arrived** | `$FN`/`$SI` Born, USN `FILE_CREATE`, `Zone.Identifier`, browser downloads | Copy/extract leaves `Born > Modified` (normal). |
+| **File opened / folder browsed** | LNK (Born ≈ first, Mod ≈ last), Jump Lists, RecentDocs, ShellBags | Requires Explorer/shell interaction. |
+| **File deleted** | USN `FILE_DELETE`, Recycle Bin `$I` | **NTFS MFT has no "deleted at" timestamp.** |
+| **USB connect / remove** | `USBSTOR` Props `0066` (connect) / `0067` (remove), `setupapi.dev.log` | `setupapi.dev.log` is **local time**. |
+| **Boot / shutdown** | System `6005`/`6006`/`6008`/`1074`, Kernel-Power `41` | Fast Startup hibernates instead of cold boot. |
+| **AD last logon** | `lastLogon` (exact, per-DC) vs `lastLogonTimestamp` (replicated) | `lastLogonTimestamp` lags **9–14 days**. |
 
 ## Gotchas
 

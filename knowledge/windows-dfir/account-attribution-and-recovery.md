@@ -24,14 +24,14 @@ Two questions come up on almost every engagement: *"Which account/session actual
 - **Local accounts**: inspect `SAM` hive (last logon, logon count, password last set) via Registry Explorer / `RegRipper`.
 
 ### 2. Recovering Deleted or Cleared Evidence
-| What Was Lost | Where I Recover or Corroborate It |
-|---|---|
-| **Deleted files** | `$MFT` (`InUse=False` + resident `$DATA`), `$UsnJrnl:$J` (`FILE_DELETE`), `$I30` directory index slack, `$Recycle.Bin\$I*`/`$R*`, Volume Shadow Copies. |
-| **Shredded files (`SDelete`)** | Look in `$UsnJrnl` for **26 consecutive same-letter renames** (`AAA.AAA` → `BBB.BBB` … `ZZZ.ZZZ`) before delete, Prefetch/BAM for `sdelete.exe`, plus surviving original names in `$I30` slack (and Sysmon `28` if deployed). |
-| **Cleared Event Logs (`1102`/`104`)** | Volume Shadow Copies, off-box SIEM/EDR, DC/firewall/proxy logs, or **EVTX chunk carving** from unallocated space (file header `ElfFile\0`, 64 KB chunks starting with `ElfChnk\0`, event records starting `2A 2A 00 00`). |
-| **Deleted Registry keys** | Hive slack space, `.LOG1`/`.LOG2` transaction logs, and Volume Shadow Copies (`System32\config\`). |
-| **Deleted SQLite rows** *(browsers, Teams, Timeline)* | SQLite **freelist** pages and uncommitted **`-wal`** write-ahead log files. |
-| **Deleted docs/images** | LNK files, Jump Lists, ShellBags, Thumbcache, Windows Search (`Windows.edb`), Office autosave/temp files, `pagefile.sys` / `hiberfil.sys`. |
+| What's Gone | Best Fallback Sources | Key Trick |
+|---|---|---|
+| **Deleted files** | `$MFT` (`InUse=False`), `$UsnJrnl:$J`, `$I30` slack, `$Recycle.Bin`, VSS | Small files (~<700 B) stay **resident** inside `$MFT` even after deletion. |
+| **Shredded (`SDelete`)** | `$UsnJrnl:$J`, Prefetch/BAM (`sdelete.exe`), `$I30` slack, Sysmon `28` | Look for **26 same-letter renames** (`AAA.AAA` → `ZZZ.ZZZ`) in `$J`. |
+| **Cleared EVTX (`1102`/`104`)** | VSS, SIEM/EDR, DC/firewall/proxy logs, unallocated carving | Carve 64 KB chunks (`ElfChnk\0`, event records `2A 2A 00 00`). |
+| **Deleted Registry keys** | Hive slack space, `.LOG1`/`.LOG2` transaction logs, VSS | Always replay `.LOG1`/`.LOG2` with `RECmd` or Registry Explorer. |
+| **Deleted SQLite rows** | SQLite **freelist** pages + uncommitted **`-wal`** files | Applies to Chrome/Edge/Firefox, Teams, and Timeline DBs. |
+| **Deleted docs / images** | LNK, Jump Lists, ShellBags, Thumbcache, `Windows.edb`, `pagefile.sys` | Secondary artifacts prove the file existed even if content is gone. |
 
 ### 3. Extra Win10/11 Artifacts Worth Checking
 - **Capability Access Manager**: `HKCU/HKLM\...\CapabilityAccessManager\ConsentStore\<microphone|webcam|location>` — tracks apps that accessed mic/camera/location with last-used timestamps (great for RAT/spyware triage).

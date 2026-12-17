@@ -22,14 +22,14 @@ The Windows Registry records persistence, execution, USB history, folder browsin
 - **Rule**: collect the hive + matching `.LOG1`/`.LOG2` files (KAPE handles this automatically). `RECmd` and **Registry Explorer** replay dirty transaction logs cleanly when they sit in the same folder.
 
 ### 2. Know Which Hive Holds What
-| Hive | Location | What I Pull From It |
+| Hive | Path | Key Artifacts Inside |
 |---|---|---|
-| `SYSTEM` | `C:\Windows\System32\config\SYSTEM` | Hostname, timezone (`TimeZoneInformation`), Services, ShimCache (`AppCompatCache`), BAM/DAM, `USBSTOR`, `MountedDevices`, `Select\Current`. |
-| `SOFTWARE` | `C:\Windows\System32\config\SOFTWARE` | OS build/install date, installed apps, machine-wide `Run`/`RunOnce`, `ProfileList` (SID → username), TaskCache, Winlogon persistence, SRUM context. |
-| `SAM` | `C:\Windows\System32\config\SAM` | Local users, RIDs, last logon, last password change, failed login counts, local group memberships. |
-| `SECURITY` | `C:\Windows\System32\config\SECURITY` | Audit policy configuration, LSA secrets, cached domain logon context. |
-| `NTUSER.DAT` | `C:\Users\<user>\NTUSER.DAT` | Per-user `Run`/`RunOnce`, `UserAssist` (ROT13 GUI execution), `RunMRU` (Win+R / ClickFix!), `RecentDocs`, `TypedPaths`, `WordWheelQuery`, `MountPoints2`, `Terminal Server Client\Servers` (RDP MRU). |
-| `UsrClass.dat` | `C:\Users\<user>\AppData\Local\Microsoft\Windows\UsrClass.dat` | **ShellBags** (`BagMRU` / `Bags` — folder browsing history even for deleted/USB folders) and `MUICache`. |
+| **`SYSTEM`** | `System32\config\SYSTEM` | Hostname, timezone, Services, ShimCache, BAM/DAM, `USBSTOR`, `MountedDevices`, `Select\Current`. |
+| **`SOFTWARE`** | `System32\config\SOFTWARE` | OS build/install date, installed apps, HKLM `Run`, `ProfileList` (SID → user), TaskCache, Winlogon. |
+| **`SAM`** | `System32\config\SAM` | Local users, RIDs, last logon, password last set, failed login counts, local groups. |
+| **`SECURITY`** | `System32\config\SECURITY` | Audit policy, LSA secrets, cached domain logon metadata. |
+| **`NTUSER.DAT`** | `Users\<user>\NTUSER.DAT` | HKCU `Run`, `UserAssist`, `RunMRU` (ClickFix), `RecentDocs`, `TypedPaths`, `MountPoints2`, RDP `Servers` MRU. |
+| **`UsrClass.dat`** | `...\AppData\Local\Microsoft\Windows\UsrClass.dat` | **ShellBags** (`BagMRU` / `Bags` — folder browsing history) and `MUICache`. |
 
 ### 3. Check the Active ControlSet First
 - Offline `SYSTEM` hives don't have `CurrentControlSet` — they have `ControlSet001` / `ControlSet002`.

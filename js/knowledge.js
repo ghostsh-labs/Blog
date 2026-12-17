@@ -261,11 +261,26 @@
             ? `<button type="button" class="crumb-btn" data-jump-folder="${escapeHtml(entry.folder)}">${escapeHtml(entry.folder)}</button><span class="crumb-sep">/</span>`
             : '';
         const tagsHtml = (entry.tags || [])
-            .map((t) => `<span class="notes-inline-tag">#${escapeHtml(t)}</span>`)
+            .map((t) => `<span class="obs-tag">#${escapeHtml(t)}</span>`)
             .join('');
 
+        // Pull H1 from content if present so title sits cleanly above Obsidian-style properties
+        const tmp = document.createElement('div');
+        tmp.innerHTML = entry.content;
+        const firstH1 = tmp.querySelector('h1');
+        const headingText = firstH1 ? firstH1.textContent.trim() : entry.title;
+        if (firstH1) firstH1.remove();
+
+        // Wrap tables for smooth horizontal scroll on narrow screens
+        tmp.querySelectorAll('table').forEach((table) => {
+            const wrap = document.createElement('div');
+            wrap.className = 'obs-table-wrap';
+            table.parentNode.insertBefore(wrap, table);
+            wrap.appendChild(table);
+        });
+
         detailView.innerHTML = `
-            <div class="repo-viewer">
+            <div class="repo-viewer obs-viewer">
                 <div class="repo-viewer-bar">
                     <div class="repo-viewer-left">
                         <a href="knowledge.html" class="repo-back" id="back-to-list">
@@ -279,15 +294,42 @@
                         </span>
                     </div>
                     <div class="repo-viewer-meta">
-                        <span class="repo-cat">${escapeHtml(entry.category)}</span>
-                        <span>${formatDate(entry.date)}</span>
+                        <span>${escapeHtml(entry.readTime || '')}</span>
                     </div>
                 </div>
-                <article class="repo-readme">
-                    ${tagsHtml ? `<div class="repo-readme-tags">${tagsHtml}</div>` : ''}
-                    <div class="writeup-body repo-markdown">${entry.content}</div>
+                <article class="obsidian-note">
+                    <h1 class="obs-title">${escapeHtml(headingText)}</h1>
+                    <div class="obs-props" aria-label="Note properties">
+                        <div class="obs-prop"><span class="obs-prop-k">category</span><span class="obs-prop-v">${escapeHtml(entry.category)}</span></div>
+                        <div class="obs-prop"><span class="obs-prop-k">updated</span><span class="obs-prop-v">${formatDate(entry.date)}</span></div>
+                        ${tagsHtml ? `<div class="obs-prop obs-prop-tags"><span class="obs-prop-k">tags</span><span class="obs-prop-v">${tagsHtml}</span></div>` : ''}
+                    </div>
+                    <div class="obs-body">${tmp.innerHTML}</div>
                 </article>
             </div>`;
+
+        // Add subtle copy button to each code block
+        detailView.querySelectorAll('.obs-body pre').forEach((pre) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'obs-copy-btn';
+            btn.textContent = 'copy';
+            btn.addEventListener('click', async () => {
+                const code = pre.querySelector('code')?.textContent || pre.textContent;
+                try {
+                    await navigator.clipboard.writeText(code.trim());
+                    btn.textContent = 'copied';
+                    btn.classList.add('copied');
+                    setTimeout(() => {
+                        btn.textContent = 'copy';
+                        btn.classList.remove('copied');
+                    }, 1200);
+                } catch {
+                    btn.textContent = 'failed';
+                }
+            });
+            pre.appendChild(btn);
+        });
 
         document.getElementById('back-to-list').addEventListener('click', (e) => {
             e.preventDefault();

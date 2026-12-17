@@ -29,16 +29,16 @@ Knowing *what* Volatility and EDRs actually read under the hood stops you from g
   - `+0x18` `Ldr` → `PEB_LDR_DATA` (`InLoadOrder`, `InMemoryOrder`, `InInitializationOrder` module lists). Malware unlinks DLLs here to hide from `dlllist` — catch it with **`windows.ldrmodules`** (present in VAD, `False` across all three `Ldr` lists).
   - `+0x20` `ProcessParameters` → `ImagePathName` (`+0x60`) & `CommandLine` (`+0x70`). Because the PEB is **user-writable**, malware can rewrite its own `CommandLine` after launch — cross-check `windows.cmdline` against creation-time telemetry (`4688` / Sysmon `1`).
 
-### 3. Injection & Hollowing API Chains to Recognize
-| Technique | ATT&CK | Typical API / Behavioral Tell |
+### 3. Injection & Hollowing Techniques to Recognize
+| Technique | How It Works | Forensic Tell |
 |---|---|---|
-| Classic DLL Injection | `T1055.001` | `OpenProcess` → `VirtualAllocEx` → `WriteProcessMemory` → `CreateRemoteThread(LoadLibrary)` |
-| Process Hollowing | `T1055.012` | `CreateProcess(CREATE_SUSPENDED)` → `NtUnmapViewOfSection` → `VirtualAllocEx` → `WriteProcessMemory` → `SetThreadContext` → `ResumeThread` |
-| APC / Early Bird | `T1055.004` | Queue APC (`QueueUserAPC`) onto a suspended thread before resume |
-| Thread Hijacking | `T1055.003` | `SuspendThread` → `SetThreadContext` → `ResumeThread` |
-| Reflective / In-Memory PE | `T1620` | Manual mapping — no `Ldr` entry, no backing file on disk |
-| Module Stomping | `T1055` | Overwrites a legitimate loaded DLL's code section so execution appears image-backed |
-| In-Memory `.NET` (`execute-assembly`) | `T1620` | `clr.dll` / `clrjit.dll` loaded into a **non-.NET** host process (catch via Sysmon `7`) |
+| **Classic DLL Injection** (`T1055.001`) | Allocates path in target + `CreateRemoteThread(LoadLibrary)` | Shows up in `dlllist` (unsigned DLL in `AppData`/`Temp`), Sysmon `8`/`10`. |
+| **Process Hollowing** (`T1055.012`) | Launches benign EXE suspended, unmaps it, maps evil PE, resumes | PEB path/cmdline disagrees with VAD backing file; `malfind` hit in clean system proc. |
+| **APC / Early Bird** (`T1055.004`) | Queues malicious APC onto a suspended thread before it runs | Unbacked executable region (`malfind`) + thread start in private memory. |
+| **Thread Hijacking** (`T1055.003`) | Suspends live thread, redirects RIP/EIP (`SetThreadContext`), resumes | Thread executing out of unbacked private memory without `CreateRemoteThread`. |
+| **Reflective / In-Memory PE** (`T1620`) | Manually maps PE straight into memory (no `LoadLibrary`, no disk file) | Missing from `dlllist`; private RWX VAD (`malfind`) with PE/shellcode bytes. |
+| **Module Stomping** (`T1055`) | Overwrites a legit loaded DLL's code section in memory | Looks image-backed, but in-memory DLL bytes differ from the on-disk copy. |
+| **In-Memory `.NET`** (`T1620`) | Loads .NET assembly into memory (`execute-assembly`) | `clr.dll` / `clrjit.dll` loaded inside a **non-.NET** host process (Sysmon `7`). |
 
 ### 4. Access Tokens, Privileges & EDR Evasion Vocabulary
 - **High-value privileges** (`windows.privileges`, `windows.getsids`):
