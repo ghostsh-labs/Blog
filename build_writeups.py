@@ -181,7 +181,7 @@ def embed_chain(post_id: str, page: str) -> str:
 
 def stamp_versions() -> None:
     """Give the pages a fresh ?v= for each asset so browsers don't keep showing old data, styles or scripts."""
-    for asset in ("js/writeups-data.js", "js/writeups.js", "js/home.js", "js/data.js", "js/app.js", "css/ghost.css"):
+    for asset in ("js/writeups-data.js", "js/writeups.js", "js/home.js", "js/data.js", "js/app.js", "js/knowledge-data.js", "js/knowledge.js", "css/ghost.css"):
         version = hashlib.sha1((BASE / asset).read_bytes()).hexdigest()[:8]
         pattern = re.compile(re.escape(asset) + r"(\?v=[\w.-]*)?")
         for page in BASE.glob("*.html"):
