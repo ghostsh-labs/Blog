@@ -1,75 +1,63 @@
 ---
 id: ransomware-lifecycle-backwards
-title: "Ransomware Lifecycle: Working Backwards from Attacker TTPs"
-summary: "End-to-end human-operated ransomware chain mapped to the artifacts, event IDs, and defender signals left at each stage."
+title: "Ransomware Playbook (Learning Backwards)"
+summary: "Walking through a typical human-operated ransomware chain from the attacker's side to see what defenders catch."
 category: DFIR
 pinned: true
 date: 2026-12-17
 tags: [methodology, triage, windows]
 ---
 
-# Ransomware Lifecycle: Working Backwards from Attacker TTPs
+# Ransomware Playbook (Learning Backwards)
 
-## Why / When
+I like working backwards from how ransomware crews actually operate. Once you know what step they're on, you immediately know what happened right before and what they're about to do next.
 
-Learning backwards from how ransomware operators and Initial Access Brokers (IABs) move through Active Directory makes triage faster. Instead of chasing isolated alerts, map where the intrusion sits in the chain and hunt immediately upstream and downstream.
+## 1. Initial access
+Most crews either phish (attachments, fake logins, ClickFix, vishing/Teams), hit exposed VPN/RDP/Exchange bugs, stuff leaked creds, or just buy access from an Initial Access Broker (IAB). Domain Controller access sells for way more than a random user box.
 
-## Method
+What to check first:
+- Browser history, `Zone.Identifier` (Mark of the Web), `RunMRU`
+- VPN / firewall / Entra `SigninLogs` for weird ASNs or password sprays
+- Freshly installed RMM tools (ScreenConnect, AnyDesk, TeamViewer) right after a sketchy login
 
-### 1. Initial Access (IABs & Foothold)
-- **Attacker playbook**: phishing/ClickFix lures, exposed VPN/RDP/Exchange CVEs, credential stuffing, brute force, or buying pre-compromised access (user, server, or Domain Controller access) from brokers.
-- **Defender signals**:
-  - Browser history + `Zone.Identifier` ADS + `RunMRU` (ClickFix/phishing downloads).
-  - VPN / firewall / Entra `SigninLogs` for impossible travel, password sprays, or logins from VPS/residential proxy ASNs.
-  - Unexpected RMM tools installed right after initial logon (ScreenConnect, AnyDesk, TeamViewer, MeshAgent).
+## 2. AD discovery
+Once they land, they want a map of Active Directory — Domain Admins, Domain Controllers, file shares, trusts. Usually LDAP queries via BloodHound/SharpHound, AdFind, PowerView, or built-in `nltest` / `net group`.
 
-### 2. Active Directory Discovery
-- **Attacker playbook**: map Domain Admins, Domain Controllers, shares, and trusts via LDAP (`AdFind`, `BloodHound`/`SharpHound`, `PowerView`, built-in `nltest`, `net group`, `dsquery`).
-- **Defender signals**:
-  - Spike in LDAP queries from a normal workstation (especially non-IT users querying all user/computer/GPO objects).
-  - Process/PowerShell logs (`4688`, `4104`, Sysmon `1`) showing `AdFind`, `nltest /domain_trusts`, `net group "Domain Admins" /domain`, or SharpHound ZIP files written to disk (`$MFT`/`$UsnJrnl`).
+What shows up:
+- Heavy LDAP queries from a normal user workstation
+- `4688` / `4104` / Sysmon `1` showing `AdFind`, `nltest /domain_trusts`, `net group "Domain Admins" /domain`
+- SharpHound `.zip` files dropped in `$MFT` / `$UsnJrnl`
 
-### 3. Privilege Escalation & Kerberos / Credential Abuse
-- **Attacker playbook**:
-  - **Kerberoasting**: enumerate accounts with SPNs, request TGS tickets (`Rubeus`, `GetUserSPNs.py`), crack service account keys offline.
-  - **Credential dumping**: LSASS dump (`procdump`, `comsvcs.dll`, Mimikatz `sekurlsa::logonpasswords`), SAM/SYSTEM/NTDS.dit extraction.
-  - **DCSync**: replicate AD password hashes (including `krbtgt`) from a DC using compromised high-priv accounts.
-  - **Ticket / Hash abuse**: Golden Ticket (forged TGT via `krbtgt` hash), Silver Ticket (forged service ticket), Pass-the-Ticket, Pass-the-Hash, Unconstrained Delegation, and weak AD ACLs.
-- **Defender signals**:
-  - **Kerberoasting**: DC Security `4769` with Ticket Encryption Type `0x17` (RC4) against multiple service SPNs from one host/user.
-  - **DCSync**: DC Security `4662` with `DS-Replication-Get-Changes` / `DS-Replication-Get-Changes-All` GUIDs from a non-DC machine account.
-  - **LSASS access**: Sysmon Event `10` targeting `lsass.exe` from non-EDR/non-SYSTEM processes.
-  - **Pass-the-Hash / Token abuse**: `4624` Logon Type `9` (`NewCredentials`) or NTLM Type `3` logons with abnormal workstation names.
+## 3. Priv esc & Kerberos / creds
+Goal is local admin → Domain Admin.
+- **Kerberoasting**: grab service tickets for accounts with SPNs (`Rubeus`, `GetUserSPNs.py`) and crack them offline. Look for DC `4769` with RC4 (`0x17`) on non-machine SPNs. *(Note: this is a Kerberos TGS, not an NTLMv2 hash.)*
+- **Cred dumping**: LSASS dumps (Sysmon `10` touching `lsass.exe`), SAM/SYSTEM/`NTDS.dit`.
+- **DCSync**: replicate hashes straight from a DC (`4662` replication GUIDs from a non-DC account).
+- **Tickets & hashes**: Pass-the-Hash (`4624` Type 9 + Type 3 NTLM), Golden Ticket (`krbtgt` hash), Silver Ticket (service hash, skips DC), unconstrained delegation, weak AD ACLs.
 
-### 4. Lateral Movement → Domain Controller
-- **Attacker playbook**: pivot via SMB/PsExec/SMBExec, WMI (`wmiexec`), RDP, WinRM, or Impacket using reused local/domain admin hashes; reach a DC to own authentication and Group Policy.
-- **Defender signals**:
-  - **SMB / PsExec**: target `4624` Type `3`, `5140`/`5145` (`ADMIN$`, `IPC$`), `7045`/`4697` service install (`PSEXESVC` or random 8-char service names).
-  - **WMI / WinRM**: `WmiPrvSE.exe` or `wsmprovhost.exe` spawning `cmd.exe`/`powershell.exe`.
-  - **RDP**: `4624` Type `10`, `TerminalServices-RCM` `1149`, plus source-host `Servers` MRU and RDP bitmap cache.
-  - **GPO abuse**: sudden edits to SYSVOL (`\\<domain>\SYSVOL\`) or new scheduled-task/startup GPOs pushed domain-wide (`5136`/`5137`).
+## 4. Lateral movement to the DC
+They reuse admin hashes/creds to hop over SMB/PsExec, WMI, RDP, or WinRM until they own a Domain Controller.
+- SMB/PsExec: target `4624` Type 3, `5140`/`5145` (`ADMIN$`/`IPC$`), `7045` new service
+- WMI / WinRM: `WmiPrvSE.exe` or `wsmprovhost.exe` spawning `cmd`/`powershell`
+- RDP: `4624` Type 10 + `1149` + source box `Servers` MRU
+- Once on the DC, they can push payloads everywhere with a GPO (`5136`/`5137` or SYSVOL edits)
 
-### 5. Staging & Exfiltration (Double Extortion)
-- **Attacker playbook**: stage high-value shares/DBs in temp folders (`.7z`/`.rar`), then exfiltrate via `Rclone` (often renamed, e.g., `svchost.exe`), `FileZilla`/`WinSCP`, custom stealers (`StealBit`, `Exmatter`), or P2P (`Tox`, BitTorrent) before encrypting.
-- **Defender signals**:
-  - **SRUM (`SRUDB.dat`)**: huge outbound byte spikes tied to an unusual binary or user.
-  - **Prefetch / Amcache / ShimCache**: execution of `rclone`, `7z`, `winrar`, `winscp`, or renamed utilities running from `C:\ProgramData\` or `C:\Users\Public\`.
-  - **Network / DNS**: large sustained HTTPS uploads to MEGA, cloud storage buckets, or unknown VPS IPs.
+## 5. Staging & exfil (double extortion)
+Before encrypting, they zip up valuable shares/DBs (7-Zip/WinRAR in `C:\Temp` or `ProgramData`) and push them out with Rclone (often renamed), FileZilla/WinSCP, StealBit/Exmatter, or even P2P/Tox.
 
-### 6. Impact & Anti-Recovery
-- **Attacker playbook**: kill backup services and Volume Shadow Copies (`vssadmin delete shadows`, `wmic shadowcopy delete`, `wbadmin`), disable Defender (`5001`), then push hybrid/intermittent encryption (e.g., ChaCha20 + RSA) via GPO or PsExec.
-- **Defender signals**:
-  - **Kill-switch alerts**: `vssadmin`, `wbadmin`, `bcdedit /set {default} recoveryenabled No`, Defender disabled (`5001`), Security/System log clear (`1102`/`104`).
-  - **Filesystem**: sudden mass rename/extension append and ransom note drops across `$UsnJrnl` and `$MFT`.
+Where to spot it:
+- `SRUDB.dat` (SRUM) showing massive outbound bytes from an unusual binary
+- Prefetch / Amcache for `rclone`, `7z`, `winscp`, or renamed exes in `ProgramData` / `Users\Public`
+- Big sustained HTTPS uploads to Mega, cloud buckets, or random VPS IPs
 
-## Gotchas
+## 6. Encryption & killing recovery
+Right before locking everything, they kill backups and shadow copies (`vssadmin delete shadows`, `wmic shadowcopy delete`, `wbadmin`), turn off Defender (`5001`), and run fast hybrid/intermittent encryption (ChaCha20 + RSA, or partial file encryption for speed).
 
-- **Kerberoasting cracks a Kerberos TGS, not an NTLMv2 hash**: you're hunting Event `4769` (especially RC4 `0x17`), not NTLM `4776`.
-- **Golden Ticket recovery requires a double `krbtgt` reset**: reset `krbtgt` password twice, spaced by at least the max TGT lifetime (typically 10+ hours), because AD keeps the current and one previous `krbtgt` key valid.
-- **If you find Rclone or AD recon, assume encryption is hours away**: prioritize containment and DC protection immediately while preserving volatile evidence.
+## Things to remember
+- If you see AD recon or Rclone on a live case, assume encryption is hours away. Move fast on containment and protect the DCs.
+- Fixing a Golden Ticket takes a **double** `krbtgt` password reset (spaced 10+ hours apart), because AD keeps the current and previous key valid.
 
 ## Related
-
-- [Teams ClickFix to a Sideloaded Backdoor and rclone Exfiltration](writeups.html#teams-clickfix-sideload-rclone)
+- [Teams ClickFix to Sideloaded Backdoor & rclone](writeups.html#teams-clickfix-sideload-rclone)
 - [Ditto DLL Side-Loading and Domain Compromise](writeups.html#ditto-delivery-chain)
-- [Commonly Exploited Ports (Triage Reference)](knowledge.html#common-exploited-ports)
+- [AD & Kerberos Forensics](knowledge.html#ad-kerberos-forensics)

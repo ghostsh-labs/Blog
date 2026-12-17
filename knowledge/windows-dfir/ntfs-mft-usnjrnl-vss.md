@@ -1,70 +1,66 @@
 ---
 id: ntfs-mft-usnjrnl-vss
-title: "NTFS Internals, $MFT, $UsnJrnl & Volume Shadow Copies"
-summary: "How I parse $MFT, $UsnJrnl ($J), $LogFile, and Volume Shadow Copies to reconstruct deleted files, staging, and timestomping."
+title: "NTFS, $MFT, $UsnJrnl & Shadow Copies"
+summary: "Notes on how NTFS stores files, why $SI vs $FN matters, parsing $UsnJrnl, and checking Volume Shadow Copies."
 category: DFIR
 pinned: false
 date: 2026-12-17
-tags: [windows-dfir, methodology, triage, windows]
+tags: [windows-dfir, triage, windows]
 ---
 
-# NTFS Internals, $MFT, $UsnJrnl & Volume Shadow Copies
+# NTFS, $MFT, $UsnJrnl & Shadow Copies
 
-## Why / When
+Even after an attacker deletes payloads or staging zips, NTFS metadata usually still tells you what was there.
 
-When an attacker drops a payload, stages an archive, and deletes it before I get on the box, the filesystem metadata is usually still sitting in `$MFT`, `$UsnJrnl`, and Volume Shadow Copies. Knowing how NTFS stores records and updates timestamps lets me prove file activity even after cleanup.
+## How NTFS is laid out
+Three layers to keep straight:
+- **Filename layer**: `$FILE_NAME` (`$FN`) attributes + `$I30` directory indexes
+- **Metadata layer**: `$MFT` records (1024 bytes each, start with `FILE`)
+- **Data layer**: 4 KB clusters tracked in `$Bitmap`, actual content in `$DATA`
 
-## Method
-
-### 1. $MFT Structure, Layers & Resident Data
-- **Three NTFS layers**: **Filename** (`$FN` + `$I30` directory index) → **Metadata** (1024-byte `$MFT` record starting with `FILE`) → **Data** (4 KB clusters tracked in `$Bitmap`, content in `$DATA`).
-- **64-bit File Reference**: 48-bit **MFT Record Number** + 16-bit **Sequence Number** (increments on record reuse so stale references to deleted files stand out). Hard links appear as multiple `$FN` attributes in one record.
-- **First 12 MFT metadata files**: `0 $MFT`, `1 $MFTMirr`, `2 $LogFile`, `3 $Volume`, `4 $AttrDef`, `5 .` (root), `6 $Bitmap`, `7 $Boot`, `8 $BadClus`, `9 $Secure`, `10 $UpCase`, `11 $Extend` (holds `$UsnJrnl`, `$ObjId`, `$Quota`, `$Reparse`).
-- **Key attribute codes**: `0x10` `$STANDARD_INFORMATION`, `0x20` `$ATTRIBUTE_LIST`, `0x30` `$FILE_NAME`, `0x40` `$OBJECT_ID` (LNK link tracking), `0x80` `$DATA` (unnamed = main stream; named = ADS), `0x90`/`0xA0`/`0xB0` (`$I30` directory indexes), `0xC0` `$REPARSE_POINT` (symlinks/junctions/OneDrive).
-- **Resident files** (small files fitting inside the ~1 KB record — `.bat`/`.ps1` scripts, ransom notes, `Zone.Identifier` ADS) live **inside the `$MFT` record itself** (`$DATA`), so content can survive even after clusters are reused.
-- **Slack**: **file slack** sits at the tail of the last allocated cluster; **`$I30` directory slack** often retains names and timestamps of deleted files in a folder.
-- Parse `$MFT` with `MFTECmd` and check `InUse=False` rows for deleted payloads and staging archives:
+Quick `$MFT` facts worth remembering:
+- Each file reference is 64-bit: **48-bit record number + 16-bit sequence number** (sequence increments whenever a record gets reused, which exposes stale references to deleted files).
+- **Resident files**: tiny files (~under ~700 bytes like small `.bat`/`.ps1` scripts, ransom notes, or `Zone.Identifier`) live right *inside* the `$MFT` record itself, so the contents can survive even after disk clusters get reused.
+- **Slack**: file slack sits at the end of the last cluster; **`$I30` directory slack** can keep old names and timestamps of deleted files in a folder.
+- **First 12 MFT system files**: `0 $MFT`, `1 $MFTMirr`, `2 $LogFile`, `3 $Volume`, `4 $AttrDef`, `5 .` (root), `6 $Bitmap`, `7 $Boot`, `8 $BadClus`, `9 $Secure`, `10 $UpCase`, `11 $Extend` (holds `$UsnJrnl`, `$ObjId`, `$Quota`, `$Reparse`).
+- **Common attribute codes**: `0x10` `$SI`, `0x20` `$ATTRIBUTE_LIST`, `0x30` `$FN`, `0x40` `$OBJECT_ID` (LNK tracking), `0x80` `$DATA` (unnamed = file, named = ADS), `0x90`/`0xA0`/`0xB0` (`$I30`), `0xC0` `$REPARSE_POINT` (symlinks/OneDrive).
 
 ```powershell
 MFTECmd.exe -f C:\kape_out\C\$MFT --csv C:\parsed\mft\
 ```
 
-### 2. $STANDARD_INFORMATION ($SI) vs $FILE_NAME ($FN)
-- Each MFT record keeps two sets of MACB timestamps (Modified, Accessed, MFT Changed, Born):
-  - **`$SI`**: what Windows Explorer and standard tools display; writable from user-space APIs (easy to timestomp).
-  - **`$FN`**: managed by the kernel on file create, move, or rename; cannot be directly set by normal Win32 APIs.
-- **Quick MACB behavior rules**:
-  - *Copy*: `$SI` Modified stays from the source; `$SI` Born/Accessed/Changed and `$FN` timestamps update to copy time (`M < B` is normal for copied/downloaded files).
-  - *Move (same volume)*: `$SI` M/A/B preserved; `$SI` C updates.
-  - *Move (different volume)*: behaves like copy + delete (Born resets to move time).
+Check `InUse=False` rows in the CSV for deleted files.
 
-### 3. $UsnJrnl ($J) & $LogFile
-- **`C:\$Extend\$UsnJrnl:$J`** logs filesystem change events (`FILE_CREATE`, `DATA_OVERWRITE`, `RENAME_OLD_NAME`/`RENAME_NEW_NAME`, `FILE_DELETE`, `CLOSE`).
-- Always pass `-m $MFT` to `MFTECmd` so it resolves parent entry numbers into full readable paths:
+## $SI vs $FN timestamps
+Every MFT record stores two sets of MACB timestamps (Modified, Accessed, MFT Changed, Born):
+- **`$SI` (`0x10`)**: what Explorer shows; user-mode code can change it easily (timestomping).
+- **`$FN` (`0x30`)**: maintained by the kernel on create/move/rename; much harder to fake directly.
+
+Basic copy/move rules:
+- **Copy**: new Born, keeps source Modified (`Born > Modified` is totally normal for copied or extracted files).
+- **Move / rename (same volume)**: `$SI` M/A/B stay put, `$SI` Changed updates — and heads up, the kernel re-syncs `$FN` from `$SI` on rename/move.
+- **Move (different volume)**: acts like copy + delete (Born resets).
+
+## $UsnJrnl ($J) & $LogFile
+- `C:\$Extend\$UsnJrnl:$J` tracks file creates, renames, overwrites, deletes, and `BASIC_INFO_CHANGE` (timestomp tell).
+- Always pass `-m $MFT` to `MFTECmd` so it resolves full readable paths instead of just parent numbers:
 
 ```powershell
 MFTECmd.exe -f C:\kape_out\C\$Extend\$J -m C:\kape_out\C\$MFT --csv C:\parsed\usn\
 ```
 
-- **`$LogFile`** is NTFS's transactional recovery journal — short retention (hours), but high precision for very recent file creates/renames/deletes right before capture.
+- `$LogFile` is NTFS's short-term transaction journal (usually hours of history, super granular for recent changes).
 
-### 4. Volume Shadow Copies (VSS)
-- Shadow copies preserve prior snapshots of files, registry hives, and EVTX logs — huge when an attacker cleared logs or deleted a binary before triage:
+## Volume Shadow Copies (VSS)
+Shadow copies keep older snapshots of files, registry hives, and EVTX logs — huge if logs were cleared or tools got deleted:
 
 ```powershell
 vssadmin list shadows
 mklink /d C:\vss1 \\?\GLOBALROOT\Device\HarddiskVolumeShadowCopy1\
 ```
 
-- Browse `C:\vss1` read-only (or point KAPE/EZTools at it) to recover pre-tamper hives, event logs, or deleted tools. Remove the symlink with `rmdir C:\vss1` when finished (never use `del` or `rd /s`).
+Remove the symlink with `rmdir C:\vss1` when done — **never** run `del` or `rd /s` on it.
 
-## Gotchas
-
-- **Don't rely on `$UsnJrnl` alone for old breaches**: `$J` is a circular buffer capped in size (often 32MB); on busy servers it can roll over in days or hours.
-- **Never run `del` or `rd /s` on a mounted VSS symlink**: remove only the link with `rmdir C:\vss1`.
-- **Collect ADS with KAPE `--vhdx`**: copying files onto FAT32/non-NTFS shares strips Alternate Data Streams like `Zone.Identifier`.
-
-## Related
-
-- [Detecting Anti-Forensics & Evidence Tampering](knowledge.html#anti-forensics-detection)
-- [Timeline & Super Timeline Analysis Workflow](knowledge.html#super-timeline-workflow)
+## Watch out for
+- `$UsnJrnl` is a rolling buffer (often ~32MB), so busy servers can wrap it in days or even hours.
+- Use KAPE `--vhdx` when collecting so you don't strip Alternate Data Streams like `Zone.Identifier` on non-NTFS transfers.

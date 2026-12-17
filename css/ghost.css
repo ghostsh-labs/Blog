@@ -3014,53 +3014,40 @@ body.reading .search-container {
 
 .obs-title {
     font-family: var(--font-body);
-    font-size: 1.55rem;
+    font-size: 1.5rem;
     font-weight: 700;
     line-height: 1.3;
     color: #f0f6fc;
-    margin: 0 0 0.9rem;
+    margin: 0 0 0.45rem;
     letter-spacing: -0.01em;
 }
 
-.obs-props {
+.obs-meta-line {
     display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-    padding: 0.65rem 0.85rem;
-    margin-bottom: 1.5rem;
-    background: rgba(255, 255, 255, 0.025);
-    border: 1px solid rgba(255, 255, 255, 0.06);
-    border-radius: 6px;
-    font-family: var(--font-mono);
-    font-size: 0.76rem;
-}
-
-.obs-prop {
-    display: flex;
-    align-items: baseline;
-    gap: 0.75rem;
     flex-wrap: wrap;
-}
-
-.obs-prop-k {
+    align-items: center;
+    gap: 0.4rem;
+    margin-bottom: 1.35rem;
+    padding-bottom: 0.9rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
     color: var(--muted);
-    min-width: 4.8rem;
-    opacity: 0.8;
 }
 
-.obs-prop-v {
-    color: #c9d5e3;
+.obs-dot {
+    opacity: 0.45;
+}
+
+.obs-meta-tags {
     display: inline-flex;
     flex-wrap: wrap;
     gap: 0.4rem;
 }
 
 .obs-tag {
-    color: var(--primary);
-    background: rgba(0, 212, 255, 0.08);
-    padding: 0.05rem 0.4rem;
-    border-radius: 4px;
-    font-size: 0.72rem;
+    color: var(--primary-dim);
+    font-size: 0.74rem;
 }
 
 .obs-body h2 {

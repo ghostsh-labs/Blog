@@ -299,10 +299,11 @@
                 </div>
                 <article class="obsidian-note">
                     <h1 class="obs-title">${escapeHtml(headingText)}</h1>
-                    <div class="obs-props" aria-label="Note properties">
-                        <div class="obs-prop"><span class="obs-prop-k">category</span><span class="obs-prop-v">${escapeHtml(entry.category)}</span></div>
-                        <div class="obs-prop"><span class="obs-prop-k">updated</span><span class="obs-prop-v">${formatDate(entry.date)}</span></div>
-                        ${tagsHtml ? `<div class="obs-prop obs-prop-tags"><span class="obs-prop-k">tags</span><span class="obs-prop-v">${tagsHtml}</span></div>` : ''}
+                    <div class="obs-meta-line">
+                        <span>${escapeHtml(entry.category)}</span>
+                        <span class="obs-dot">·</span>
+                        <span>${formatDate(entry.date)}</span>
+                        ${tagsHtml ? `<span class="obs-dot">·</span><span class="obs-meta-tags">${tagsHtml}</span>` : ''}
                     </div>
                     <div class="obs-body">${tmp.innerHTML}</div>
                 </article>
