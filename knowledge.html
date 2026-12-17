@@ -4,12 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ghostinthe.sh - Field Notes</title>
-    <meta name="description" content="CTI bookmarks, investigation tips, and things worth remembering">
+    <meta name="description" content="Casual DFIR notes, CTI bookmarks, and quick-reference markdown dumps">
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2712%27 fill=%27%23050508%27/%3E%3Cpath d=%27M32 10c-10 0-16 8-16 18v26l5-4 5 4 6-4 6 4 5-4 5 4V28c0-10-6-18-16-18z%27 fill=%27%2300d4ff%27/%3E%3Ccircle cx=%2725%27 cy=%2729%27 r=%273.5%27 fill=%27%23050508%27/%3E%3Ccircle cx=%2739%27 cy=%2729%27 r=%273.5%27 fill=%27%23050508%27/%3E%3C/svg%3E">
     <meta name="robots" content="noindex">
     <meta name="theme-color" content="#050508">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/ghost.css?v=a80a471c">
+    <link rel="stylesheet" href="css/ghost.css?v=3fd5d1c5">
 </head>
 <body>
     <div class="cyber-grid"></div>
@@ -36,30 +36,49 @@
         </div>
     </nav>
 
-    <main class="container">
-        <section class="search-container">
-            <h1>FIELD NOTES</h1>
-            <p class="subtitle">CTI bookmarks, investigation tips, and things worth remembering</p>
-
-            <input
-                type="text"
-                id="search-input"
-                class="search-input"
-                placeholder="Search notes..."
-                aria-label="Search field notes"
-                style="max-width: 700px; width: 100%;"
-            >
-        </section>
+    <main class="container notes-shell">
+        <header class="notes-repo-head" id="notes-header">
+            <div class="notes-repo-title-wrap">
+                <div class="notes-repo-path">
+                    <i class="fas fa-book-bookmark" aria-hidden="true"></i>
+                    <span class="notes-owner">ghostsh-labs</span>
+                    <span class="notes-slash">/</span>
+                    <h1>field-notes</h1>
+                    <span class="notes-visibility">notebook</span>
+                </div>
+                <p class="notes-repo-desc">raw DFIR notes, CTI bookmarks, and stuff worth keeping</p>
+            </div>
+            <div class="notes-search-wrap">
+                <i class="fas fa-search" aria-hidden="true"></i>
+                <input
+                    type="text"
+                    id="search-input"
+                    class="notes-search-input"
+                    placeholder="Find a note, command, or keyword..."
+                    aria-label="Search field notes"
+                >
+            </div>
+        </header>
 
         <div id="knowledge-list-view">
-            <section class="pinned-notes" aria-labelledby="pinned-heading" hidden>
-                <h2 id="pinned-heading"><i class="fas fa-thumbtack" aria-hidden="true"></i> Pinned</h2>
-                <ul></ul>
+            <div class="notes-pinned-bar" aria-label="Pinned notes" hidden>
+                <span class="notes-pinned-label"><i class="fas fa-thumbtack" aria-hidden="true"></i> pinned</span>
+                <div class="notes-pinned-links"></div>
+            </div>
+
+            <div class="notes-filter-bar">
+                <div class="notes-cats" id="category-filters" role="group" aria-label="Filter by category"></div>
+                <div class="notes-tags" id="tag-filters" role="group" aria-label="Filter by tag"></div>
+            </div>
+
+            <section class="repo-box" aria-label="Notes files">
+                <div class="repo-bar">
+                    <div class="repo-crumb" id="repo-crumb"></div>
+                    <div class="repo-meta" id="repo-meta"></div>
+                </div>
+                <div id="no-knowledge" role="status"></div>
+                <div class="repo-list" id="knowledge-grid"></div>
             </section>
-            <div class="tag-filters" id="category-filters" role="group" aria-label="Filter by category"></div>
-            <div class="tag-filters" id="tag-filters" role="group" aria-label="Filter by tag"></div>
-            <div id="no-knowledge" role="status"></div>
-            <div class="writeups-grid" id="knowledge-grid"></div>
         </div>
 
         <div id="knowledge-detail-view" style="display: none;"></div>
@@ -75,8 +94,8 @@
         <i class="fas fa-chevron-up"></i>
     </button>
 
-    <script src="js/knowledge-data.js?v=dfee9933"></script>
+    <script src="js/knowledge-data.js?v=437d4942"></script>
     <script src="js/ghost-common.js"></script>
-    <script src="js/knowledge.js?v=8e6430b8"></script>
+    <script src="js/knowledge.js?v=81cf85eb"></script>
 </body>
 </html>

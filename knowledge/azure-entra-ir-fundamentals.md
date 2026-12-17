@@ -20,6 +20,10 @@ On-prem Active Directory skills don't map 1:1 to cloud breaches. Keep these core
 - **Tenant model**: every tenant starts with `<name>.onmicrosoft.com` (permanent) plus verified custom domains (TXT/MX DNS verification).
 - **No OUs or GPOs**: Entra ID organizes users, **devices** (not AD computer objects), and groups — policy enforcement happens via **Conditional Access**, **RBAC**, and **Azure Policy**, not Group Policy.
 - **Key identity controls to inspect in IR**: MFA registration methods, **Identity Protection** risk detections, **Self-Service Password Reset (SSPR)**, **SSO / Federation**, and Enterprise App / OAuth consent grants.
+- **Modern Entra / M365 attack patterns**:
+  - **AiTM phishing & PRT theft**: steals session cookies/tokens and bypasses MFA — check **non-interactive** sign-in logs for unfamiliar IP/User-Agent reusing an active session.
+  - **Device-code & OAuth consent phishing**: grants persistent app access without needing the user's password again.
+  - **Mailbox abuse**: hunt Unified Audit Log (`MailItemsAccessed`, `New-InboxRule` forwarding/auto-delete rules, `Set-Mailbox` forwarding).
 
 ### Azure Monitor & Alerting Signals
 - **Two telemetry streams**:

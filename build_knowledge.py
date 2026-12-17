@@ -84,11 +84,19 @@ def load_entry(path: Path) -> dict:
     if isinstance(tags, str):
         tags = [tags] if tags else []
 
+    rel = path.relative_to(KNOWLEDGE_DIR)
+    rel_parts = rel.parts
+    folder = "/".join(rel_parts[:-1]) if len(rel_parts) > 1 else ""
+    rel_path = "/".join(rel_parts)
+
     entry = {
         "id": meta.get("id", slug_from_filename(path)),
         "title": meta.get("title", infer_title(body)),
         "summary": meta.get("summary", ""),
         "category": category,
+        "folder": folder,
+        "file": path.name,
+        "path": rel_path,
         "sample": meta.get("sample") == "true",
         "pinned": meta.get("pinned", "").lower() == "true",
         "date": meta.get("date", ""),
@@ -108,7 +116,7 @@ def load_entry(path: Path) -> dict:
 
 def main() -> None:
     skip = {"readme.md", "template.md"}
-    files = sorted(path for path in KNOWLEDGE_DIR.glob("*.md") if path.name.lower() not in skip)
+    files = sorted(path for path in KNOWLEDGE_DIR.rglob("*.md") if path.name.lower() not in skip)
     entries = [load_entry(path) for path in files]
     entries.sort(key=lambda item: item.get("date", ""), reverse=True)
 

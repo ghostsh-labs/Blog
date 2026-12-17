@@ -2589,3 +2589,478 @@ body.reading .search-container {
 @media (max-width: 420px) {
     .hero-title { font-size: 7vw; letter-spacing: .08em; }
 }
+
+/* Casual GitHub-style Field Notes UI (scoped strictly to knowledge.html) */
+.notes-shell {
+    max-width: 1040px;
+}
+
+.notes-repo-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-bottom: 1rem;
+    margin-bottom: 1rem;
+    border-bottom: 1px solid var(--card-border);
+}
+
+.notes-repo-path {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-family: var(--font-mono);
+    font-size: 1rem;
+    flex-wrap: wrap;
+}
+
+.notes-repo-path i {
+    color: var(--primary-dim);
+    font-size: 0.95rem;
+}
+
+.notes-owner {
+    color: var(--muted);
+}
+
+.notes-slash {
+    color: var(--muted);
+    opacity: 0.55;
+}
+
+.notes-repo-path h1 {
+    font-family: var(--font-mono);
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--primary);
+    letter-spacing: 0.3px;
+}
+
+.notes-visibility {
+    font-size: 0.7rem;
+    color: var(--muted);
+    border: 1px solid var(--card-border);
+    border-radius: 999px;
+    padding: 0.1rem 0.5rem;
+    margin-left: 0.25rem;
+}
+
+.notes-repo-desc {
+    margin-top: 0.3rem;
+    font-family: var(--font-body);
+    font-size: 0.85rem;
+    color: var(--muted);
+}
+
+.notes-search-wrap {
+    position: relative;
+    flex: 1 1 260px;
+    max-width: 340px;
+}
+
+.notes-search-wrap i {
+    position: absolute;
+    left: 0.75rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--muted);
+    font-size: 0.8rem;
+    pointer-events: none;
+}
+
+.notes-search-input {
+    width: 100%;
+    padding: 0.5rem 0.75rem 0.5rem 2.15rem;
+    background: var(--darker);
+    border: 1px solid var(--card-border);
+    border-radius: 6px;
+    color: var(--light);
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    transition: border-color var(--transition);
+}
+
+.notes-search-input:focus {
+    outline: none;
+    border-color: var(--primary-dim);
+}
+
+.notes-search-input::placeholder {
+    color: var(--muted);
+}
+
+.notes-pinned-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.85rem;
+    margin-bottom: 0.85rem;
+    padding: 0.45rem 0.75rem;
+    background: rgba(0, 212, 255, 0.04);
+    border: 1px solid var(--card-border);
+    border-radius: 6px;
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+}
+
+.notes-pinned-label {
+    color: var(--primary);
+    font-weight: 600;
+}
+
+.notes-pinned-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.9rem;
+}
+
+.notes-pin-link {
+    color: var(--light);
+    text-decoration: none;
+}
+
+.notes-pin-link:hover {
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.notes-filter-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    margin-bottom: 0.9rem;
+}
+
+.notes-cats,
+.notes-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+
+.notes-chip {
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    padding: 0.25rem 0.6rem;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: color var(--transition), background var(--transition), border-color var(--transition);
+}
+
+.notes-cats .notes-chip {
+    border-color: var(--card-border);
+    background: var(--card);
+}
+
+.notes-chip:hover {
+    color: var(--light);
+    border-color: rgba(0, 212, 255, 0.3);
+}
+
+.notes-chip.active {
+    color: var(--primary);
+    background: rgba(0, 212, 255, 0.1);
+    border-color: var(--primary-dim);
+}
+
+.notes-tags .notes-chip {
+    padding: 0.15rem 0.4rem;
+    font-size: 0.73rem;
+}
+
+.notes-tags .notes-chip.active {
+    background: transparent;
+    border-color: transparent;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.repo-box {
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: 6px;
+    overflow: hidden;
+}
+
+.repo-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.6rem 0.9rem;
+    background: rgba(0, 102, 255, 0.08);
+    border-bottom: 1px solid var(--card-border);
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+}
+
+.repo-crumb {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--light);
+}
+
+.crumb-btn {
+    background: none;
+    border: none;
+    color: var(--primary);
+    font: inherit;
+    cursor: pointer;
+    padding: 0;
+}
+
+.crumb-btn:hover {
+    text-decoration: underline;
+}
+
+.crumb-sep {
+    color: var(--muted);
+    opacity: 0.6;
+}
+
+.crumb-current {
+    color: var(--light);
+    font-weight: 600;
+}
+
+.repo-meta {
+    color: var(--muted);
+    font-size: 0.74rem;
+}
+
+.repo-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.repo-row {
+    display: grid;
+    grid-template-columns: minmax(210px, 1.3fr) minmax(0, 2.2fr) auto auto;
+    align-items: center;
+    gap: 0.85rem;
+    width: 100%;
+    padding: 0.6rem 0.9rem;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid rgba(0, 212, 255, 0.08);
+    color: var(--light);
+    text-decoration: none;
+    text-align: left;
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    cursor: pointer;
+    transition: background var(--transition);
+}
+
+.repo-row:last-child {
+    border-bottom: none;
+}
+
+.repo-row:hover {
+    background: rgba(0, 212, 255, 0.06);
+}
+
+.repo-name {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    min-width: 0;
+}
+
+.repo-icon {
+    color: var(--muted);
+    width: 1rem;
+    text-align: center;
+    flex-shrink: 0;
+}
+
+.folder-icon {
+    color: var(--primary);
+}
+
+.repo-filename {
+    color: var(--light);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.repo-folder .repo-filename {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.repo-row:hover .repo-filename {
+    color: var(--primary);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.repo-dir-prefix {
+    color: var(--muted);
+    font-weight: 400;
+}
+
+.repo-summary {
+    font-family: var(--font-body);
+    font-size: 0.82rem;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.repo-cat {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    color: var(--primary-dim);
+    background: rgba(0, 212, 255, 0.07);
+    border: 1px solid rgba(0, 212, 255, 0.16);
+    border-radius: 4px;
+    padding: 0.1rem 0.45rem;
+    white-space: nowrap;
+}
+
+.repo-date {
+    font-size: 0.74rem;
+    color: var(--muted);
+    white-space: nowrap;
+}
+
+.repo-empty {
+    padding: 1.5rem 1rem;
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.85rem;
+}
+
+/* GitHub-style Markdown Viewer */
+.notes-shell #knowledge-detail-view {
+    max-width: 900px;
+    margin: 0 auto;
+}
+
+.repo-viewer {
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: 6px;
+    overflow: hidden;
+}
+
+.repo-viewer-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.65rem 1rem;
+    background: rgba(0, 102, 255, 0.08);
+    border-bottom: 1px solid var(--card-border);
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+}
+
+.repo-viewer-left {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.repo-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--primary);
+    text-decoration: none;
+    padding: 0.15rem 0.5rem;
+    border: 1px solid var(--card-border);
+    border-radius: 4px;
+    font-size: 0.75rem;
+}
+
+.repo-back:hover {
+    background: rgba(0, 212, 255, 0.1);
+}
+
+.repo-viewer-crumb {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+}
+
+.repo-viewer-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    color: var(--muted);
+    font-size: 0.75rem;
+}
+
+.repo-readme {
+    padding: 1.4rem 1.75rem 2rem;
+}
+
+.repo-readme-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-bottom: 0.9rem;
+}
+
+.notes-inline-tag {
+    font-family: var(--font-mono);
+    font-size: 0.73rem;
+    color: var(--muted);
+}
+
+.repo-markdown h1 {
+    font-family: var(--font-body);
+    font-size: 1.45rem;
+    color: var(--light);
+    padding-bottom: 0.45rem;
+    margin-bottom: 1rem;
+    border-bottom: 1px solid var(--card-border);
+}
+
+.repo-markdown h2 {
+    font-family: var(--font-body);
+    font-size: 1.1rem;
+    margin-top: 1.5rem;
+    margin-bottom: 0.6rem;
+}
+
+.repo-markdown h3 {
+    font-size: 0.98rem;
+    margin-top: 1.15rem;
+    margin-bottom: 0.45rem;
+}
+
+.repo-markdown p,
+.repo-markdown li {
+    font-size: 0.92rem;
+    line-height: 1.65;
+}
+
+@media (max-width: 768px) {
+    .repo-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 0.45rem;
+        padding: 0.6rem 0.75rem;
+    }
+
+    .repo-summary,
+    .repo-date {
+        display: none;
+    }
+
+    .repo-readme {
+        padding: 1rem 1rem 1.5rem;
+    }
+}
